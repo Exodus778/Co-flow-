@@ -157,6 +157,8 @@ export default function SettingsSheet({
   systemReducedMotion,
   mixer,
   buildId,
+  auth,
+  onOpenAuth,
 }) {
   const idPrefix = useId();
   const [draftName, setDraftName] = useState(name);
@@ -255,6 +257,45 @@ export default function SettingsSheet({
                 rename and the colour moves with you.
               </p>
             </div>
+          </div>
+
+          <div className="rounded-xl border border-line/70 bg-elevated/40 p-3">
+            {!auth?.isConfigured ? (
+              <p className="text-[0.72rem] leading-relaxed text-muted">
+                Accounts aren’t configured on this deployment, so identity stays on this device.
+              </p>
+            ) : auth.isSignedIn ? (
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="truncate text-[0.78rem] font-medium text-ink">
+                    {auth.user?.email}
+                  </p>
+                  <p className="text-[0.68rem] text-muted">
+                    {auth.user?.emailConfirmed ? 'Signed in · your name follows you' : 'Confirm your email to finish setting up'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => auth.signOut()}
+                  className="shrink-0 rounded-full border border-line/80 px-3 py-1.5 text-[0.7rem] font-semibold text-muted transition-colors hover:text-ink"
+                >
+                  Sign out
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-[0.72rem] leading-relaxed text-muted">
+                  Optional: sign in so your name and colour follow you to another browser.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onOpenAuth?.('signup')}
+                  className="shrink-0 rounded-full bg-accent px-3 py-1.5 text-[0.7rem] font-semibold text-onaccent transition-[filter] hover:brightness-110"
+                >
+                  Sign in
+                </button>
+              </div>
+            )}
           </div>
         </Section>
 
@@ -467,6 +508,14 @@ export default function SettingsSheet({
               <dd>
                 Your name, theme, sprint lengths, goals, ambience levels and these preferences —
                 in this browser only. Nothing is written to a database, and there are no accounts.
+              </dd>
+            </div>
+            <div>
+              <dt className="text-ink">If you make an account</dt>
+              <dd>
+                Supabase stores your email, a hash of your password and the display name you chose.
+                Goals, streak, themes and these preferences still live only in this browser, and
+                joining a room never requires an account.
               </dd>
             </div>
             <div>

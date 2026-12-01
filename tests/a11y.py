@@ -115,6 +115,13 @@ async def main():
                 await page.get_by_role("button", name="Open session settings").click()
                 await page.wait_for_timeout(700)
                 await run_axe(page, "session sheet")
+
+                # the optional account screen
+                await page.keyboard.press("Escape")
+                await page.wait_for_timeout(500)
+                await page.get_by_role("button", name="Sign in or create an account").click()
+                await page.wait_for_timeout(900)
+                await run_axe(page, "account screen")
             await ctx.close()
 
         # ------------------------------------------------------- report the detail

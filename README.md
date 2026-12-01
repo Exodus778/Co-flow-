@@ -119,6 +119,52 @@ leaves the browser is `{ name }` on a check-off.
 
 ---
 
+## Accounts (optional, identity only)
+
+CoFlow works exactly as before without an account: no wall, no prompt on first
+run, invite links unchanged. Signing in buys one thing — **your name and its
+colour follow you to another browser** — and nothing else. Goals, streak, theme,
+mixer levels and prefs stay on the device they were set on.
+
+What actually exists in the Supabase project: the auth record itself (email,
+hashed password, `display_name` in `user_metadata`) and **no tables**. No
+profiles, no sessions, no rows anyone could query later.
+
+* **Two ways in** — email + password, or a one-time magic link.
+* **Confirm email is on.** A fresh signup shows *Check your inbox* instead of
+  dropping you into a session; you finish by clicking the link.
+* **Magic links are PKCE.** The link only completes in the browser that asked
+  for it. Opening it on a phone from a desktop request fails by design; ask for
+  a new link there instead.
+* **A generated name is fair game.** If your name is still the auto-made
+  `Guest 4F2`, signing in replaces it with your account name. A name you typed
+  yourself is never overwritten.
+* **Signing out** keeps your local identity — you go back to being a guest with
+  the same name, not a stranger.
+* **Password handling** is Supabase's: hashed server-side, never seen by the app.
+  The app applies the 8-character minimum and a strength hint, nothing cleverer.
+
+### Project settings this relies on
+
+| Setting | Needs to be | Why |
+| --- | --- | --- |
+| Email provider | on | both flows |
+| Allow new users to sign up | on | signup |
+| Confirm email | **on** for the shipped copy | without it, signup lands in a session immediately and the *Check your inbox* state is dead code |
+| Site URL / redirect URLs | your deployed origin | the magic link must come back to the app |
+| OAuth providers | off | not implemented, nothing to misconfigure |
+
+Turning confirm-email **off** is supported — the app checks for a session after
+`signUp()` and skips the inbox state when one comes back. Nothing else changes.
+
+### If you would rather not have accounts
+
+Delete `src/hooks/useAuth.js`, `src/components/AuthScreen.jsx` and the three
+call sites (`TopNav` account button, `SettingsSheet` account row, `App.jsx`
+`openAuth`) — the room never imported anything else from them.
+
+---
+
 ## Architecture
 
 ```
@@ -128,6 +174,7 @@ src/
     usePomodoro.js           drift-free sprint engine, durations, resume
     useRealtimeRoom.js       presence, live sprints, topic injection
     useSupabaseClient.js     one lazy client for every consumer
+    useAuth.js               optional accounts: signup, signin, magic link, signout
     useRoomDoor.js           useInviteHost + useInviteGuest (knock protocol)
     useAmbientAudio.js       Web Audio channel graph
     useGoals.js              queue, pinned goal, streak, log
@@ -154,6 +201,7 @@ src/
     identityColor.js         FNV-1a → hue, WCAG ink selection
     storage.js               namespaced, validated localStorage
     audioEngine.js chime.js  procedural sound
+  components/AuthScreen.jsx  the account surface — signup, signin, link sent, confirm
   data/rooms.js              four rooms, their cast and task pools
 public/                      icon set, manifest, OG card
 ```
@@ -163,6 +211,9 @@ public/                      icon set, manifest, OG card
 `coflow.v1:{theme, goals, mixer, room, identity, timer, onboarded, prefs}` — all
 reads go through a validator, all writes are wrapped, and a malformed payload can
 never crash hydration.
+
+`coflow.auth` is the one key that is not ours: it is Supabase's session store,
+written only when someone signs in. Clear it and you are simply a guest again.
 
 `prefs` is one object rather than five keys: one parse, one failure mode. Its
 validator coerces booleans, rejects unknown enums (a `breakRule` of
@@ -189,11 +240,17 @@ suite asserts that a corrupt payload lands on defaults with no console noise.
 
 ## Verification
 
-`npm run verify` runs five browser suites against the built app (`tests/`, ~2 minutes):
-core flows (15), settings (18), security/adversarial (15), production/serving (21) and
-accessibility via axe-core (7). The last full pass was **76/76** on build
-`20261201065626`; the detailed report with findings and residual risks is
-[`QA-REPORT.md`](./QA-REPORT.md).
+`npm run verify` runs six browser suites against the built app (`tests/`, ~2½ minutes):
+core flows (15), settings (18), accounts (16), security/adversarial (15),
+production/serving (21) and accessibility via axe-core (8). The last full pass was
+**93/93** on build `20261201080615`; the detailed report with findings and residual
+risks is [`QA-REPORT.md`](./QA-REPORT.md).
+
+The accounts suite never creates a user: the failure paths (wrong password, bad
+input) run against the real project because they write nothing, and the success
+paths are produced by answering Supabase's endpoints locally. Axe reports **zero**
+violations — not even a minor one — on the account screen, the room in all three
+themes, onboarding, the settings dialog and the session sheet.
 
 `tests/` needs the app running (`./serve.sh`) and Chromium at `$CHROME`; `COFLOW_URL`
 points the suites somewhere else.

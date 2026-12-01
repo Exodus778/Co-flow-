@@ -1,0 +1,232 @@
+"""auth.py — optional accounts, without creating users in your Supabase project.
+
+Two kinds of check here:
+
+  • real ones, against the live project: the failure paths (wrong password, bad
+    email) are exercised for real, because they write nothing.
+  • simulated ones, via request interception: signup-success and magic-link
+    states are produced by answering Supabase's endpoints ourselves, so no test
+    account is ever created.
+
+The product rule under test throughout: **nothing about guests changes**.
+"""
+
+import asyncio
+import json
+import re
+import sys
+
+from playwright.async_api import async_playwright
+
+from _harness import BASE, CHROME as CH, LAUNCH_ARGS, check, summarise
+
+BOOTED = """
+localStorage.setItem('coflow.v1:onboarded', JSON.stringify(true));
+localStorage.setItem('coflow.v1:room', JSON.stringify('quiet-cafe'));
+"""
+
+
+async def new_page(browser, vp=(1440, 950)):
+    ctx = await browser.new_context(viewport={"width": vp[0], "height": vp[1]})
+    await ctx.add_init_script(BOOTED)
+    page = await ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
+    def _console(m):
+        if m.type == "error" and "Failed to load resource" not in m.text:
+            errors.append(m.text)
+    page.on("console", _console)
+    return ctx, page, errors
+
+
+async def open_auth(page):
+    button = page.get_by_role("button", name=re.compile("Sign in|Account:"))
+    await button.first.click()
+    await page.wait_for_timeout(700)
+    return page.locator("[data-auth-surface]")
+
+
+async def main():
+    async with async_playwright() as p:
+        browser = await p.chromium.launch(executable_path=CH, args=LAUNCH_ARGS)
+
+        # ------------------------------------------------------- 1. discovery
+        ctx, page, errors = await new_page(browser)
+        await page.goto(BASE, wait_until="load")
+        await page.wait_for_timeout(1800)
+        check(
+            "header offers an account entry point",
+            await page.get_by_role("button", name="Sign in or create an account").count() == 1,
+        )
+
+        # guests are unaffected: the room is fully usable, no modal in the way
+        check(
+            "the room is usable without signing in",
+            await page.get_by_role("button", name=re.compile("Start (focus )?sprint")).count() == 1
+            and await page.locator('[role="timer"]').count() == 1,
+        )
+
+        surface = await open_auth(page)
+        check(
+            "the signup screen opens",
+            await surface.locator("h1", has_text="Carry your name").count() == 1,
+        )
+        check(
+            "signup asks for name, email and password",
+            await surface.locator("#auth-name").count() == 1
+            and await surface.locator("input[type=email]").count() == 1
+            and await surface.locator("input[type=password]").count() == 1,
+        )
+        check(
+            "a generated guest name is not pre-filled as your account name",
+            (await surface.locator("#auth-name").input_value()) == "",
+        )
+
+        # ------------------------------------------------------- 2. validation
+        submit = surface.locator('form button[type="submit"]').first
+        await submit.click(force=True)
+        await page.wait_for_timeout(400)
+        submit_disabled = await submit.is_disabled()
+        check("submit stays disabled until the form is valid", submit_disabled)
+
+        await surface.locator("#auth-name").fill("Ada")
+        await surface.locator("input[type=email]").fill("not-an-email")
+        await surface.locator("input[type=password]").fill("short")
+        await page.wait_for_timeout(200)
+        still_disabled = await submit.is_disabled()
+        check("an invalid email or short password keeps submit disabled", still_disabled)
+
+        # a complete, valid form enables submit
+        await surface.locator("input[type=email]").fill("ada@example.com")
+        await surface.locator("input[type=password]").fill("correct-horse-battery")
+        await page.wait_for_timeout(300)
+        check(
+            "a long password enables submit",
+            not await submit.is_disabled(),
+        )
+        await surface.get_by_role("button", name="Show password").click()
+        visible = await surface.locator("input[type=text][name=new-password]").count()
+        check("password reveal toggles the field type", visible == 1)
+
+        # --------------------------------------------------- 3. keyboard + a11y
+        await page.keyboard.press("Escape")
+        await page.wait_for_timeout(500)
+        closed = await surface.locator("h1", has_text="Carry your name").count() == 0
+        focus_back = await page.evaluate(
+            "() => document.activeElement?.getAttribute('aria-label') || ''"
+        )
+        check(
+            "Escape closes the screen and returns focus to the account button",
+            closed and "Sign in" in focus_back,
+            focus_back,
+        )
+        await ctx.close()
+
+        # ------------------------------------- 4. real network: wrong password
+        ctx, page, errors = await new_page(browser)
+        await page.goto(BASE, wait_until="load")
+        await page.wait_for_timeout(1600)
+        surface = await open_auth(page)
+        await surface.get_by_role("button", name=re.compile("^Sign in$")).first.click()
+        await page.wait_for_timeout(300)
+        await surface.locator("input[type=email]").fill("coflow.qa.nonexistent@example.com")
+        await surface.locator("input[type=password]").fill("definitely-not-the-password")
+        await surface.locator('form button[type="submit"]').first.click()
+        await page.wait_for_timeout(4000)
+        error_text = ""
+        alerts = page.get_by_role("alert")
+        if await alerts.count():
+            error_text = (await alerts.first.inner_text()).strip()
+        check(
+            "a wrong password surfaces a human error, not a crash",
+            bool(error_text) and errors == [],
+            error_text[:80],
+        )
+        await ctx.close()
+
+        # ------------------------------- 5. simulated signup (no real account)
+        ctx, page, errors = await new_page(browser)
+        await ctx.route(
+            "**/auth/v1/signup*",
+            lambda route: route.fulfill(
+                status=200,
+                content_type="application/json",
+                body=json.dumps(
+                    {
+                        "id": "00000000-0000-4000-8000-000000000000",
+                        "email": "ada@example.com",
+                        "confirmation_sent_at": "2026-12-01T08:00:00Z",
+                        "user_metadata": {"display_name": "Ada"},
+                    }
+                ),
+            ),
+        )
+        await page.goto(BASE, wait_until="load")
+        await page.wait_for_timeout(1600)
+        surface = await open_auth(page)
+        await surface.locator("#auth-name").fill("Ada")
+        await surface.locator("input[type=email]").fill("ada@example.com")
+        await surface.locator("input[type=password]").fill("correct-horse-battery")
+        await surface.locator('form button[type="submit"]').first.click()
+        await page.wait_for_timeout(3000)
+        confirm_shown = await surface.locator("text=Check your inbox").count()
+        check(
+            "signup with confirmation on shows a check-your-inbox state",
+            confirm_shown == 1,
+            f"alerts={await page.get_by_role('alert').count()}",
+        )
+        await page.screenshot(path="/home/user/shots/auth-confirm.png")
+        await ctx.close()
+
+        # --------------------------------------- 6. simulated magic-link send
+        ctx, page, errors2 = await new_page(browser)
+        await ctx.route(
+            "**/auth/v1/otp*",
+            lambda route: route.fulfill(status=200, content_type="application/json", body="{}"),
+        )
+        await page.goto(BASE, wait_until="load")
+        await page.wait_for_timeout(1600)
+        surface = await open_auth(page)
+        await surface.locator("input[type=email]").fill("ada@example.com")
+        await surface.get_by_role("button", name="Email me a sign-in link instead").click()
+        await page.wait_for_timeout(2500)
+        check(
+            "the magic-link path confirms the email was sent",
+            await surface.locator("text=Link sent").count() == 1,
+        )
+        await ctx.close()
+
+        # -------------------------------- 7. settings is the second entry point
+        ctx, page, errors3 = await new_page(browser)
+        await page.goto(BASE, wait_until="load")
+        await page.wait_for_timeout(1600)
+        await page.get_by_role("button", name="Open settings").click()
+        await page.wait_for_timeout(600)
+        signin_in_settings = await page.get_by_role("dialog").get_by_role(
+            "button", name="Sign in"
+        ).count()
+        check("Settings offers the same entry point", signin_in_settings >= 1)
+        await page.keyboard.press("Escape")
+        await page.wait_for_timeout(400)
+        await page.screenshot(path="/home/user/shots/auth-desktop.png")
+        await ctx.close()
+
+        # --------------------------------------- 8. guest invite flow untouched
+        ctx, page, errors4 = await new_page(browser)
+        await page.goto(BASE + "?i=" + "garbage-code", wait_until="load")
+        await page.wait_for_timeout(1500)
+        check(
+            "a guest with a bad invite never meets an auth wall",
+            await page.locator("h1").count() >= 1 and errors4 == [],
+            str(errors4[:1]),
+        )
+        await ctx.close()
+
+        all_errors = errors + errors2 + errors3 + errors4
+        check("no console errors across the auth pass", all_errors == [], str(all_errors[:3]))
+        await browser.close()
+    return summarise()
+
+
+if __name__ == "__main__":
+    sys.exit(asyncio.run(main()))

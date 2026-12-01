@@ -38,8 +38,19 @@ export function loadSupabaseClient() {
   clientPromise = import('@supabase/supabase-js')
     .then(({ createClient }) =>
       createClient(SUPABASE_URL, SUPABASE_KEY, {
-        // No accounts in CoFlow — never touch auth storage.
-        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+        /*
+         * Accounts are optional, so the session is persisted but never required:
+         * rooms, invites and guests work with no user at all. PKCE keeps the
+         * magic-link token out of the URL history; the trade-off is that the
+         * emailed link must be opened in the browser that asked for it.
+         */
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true,
+          flowType: 'pkce',
+          storageKey: 'coflow.auth',
+        },
         realtime: { params: { eventsPerSecond: 8 } },
       }),
     )

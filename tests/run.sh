@@ -15,7 +15,7 @@ if ! curl -sf -o /dev/null "$COFLOW_URL"; then
 fi
 
 suites=("$@")
-if [ ${#suites[@]} -eq 0 ]; then suites=(core settings security production a11y); fi
+if [ ${#suites[@]} -eq 0 ]; then suites=(core settings auth security production a11y); fi
 
 failed=0
 for suite in "${suites[@]}"; do

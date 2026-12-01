@@ -28,6 +28,7 @@ import MobileControlBar from './components/MobileControlBar.jsx';
 import SprintSyncBanner from './components/SprintSyncBanner.jsx';
 import SessionSheet from './components/SessionSheet.jsx';
 import SettingsSheet from './components/SettingsSheet.jsx';
+import AuthScreen from './components/AuthScreen.jsx';
 import KnockToast from './components/KnockToast.jsx';
 import InviteLanding from './components/InviteLanding.jsx';
 import Onboarding from './components/Onboarding.jsx';
@@ -42,6 +43,7 @@ import { useRealtimeRoom } from './hooks/useRealtimeRoom.js';
 import { useSupabaseClient } from './hooks/useSupabaseClient.js';
 import { useInviteGuest, useInviteHost } from './hooks/useRoomDoor.js';
 import { usePrefs } from './hooks/usePrefs.js';
+import { useAuth } from './hooks/useAuth.js';
 
 import { DEFAULT_ROOM_ID, getRoom } from './data/rooms.js';
 import { STORAGE_KEYS, readStorage, writeStorage } from './lib/storage.js';
@@ -119,6 +121,8 @@ export default function App() {
   const [notice, setNotice] = useState(null);
   const [sessionOpen, setSessionOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [authMode, setAuthMode] = useState('signup');
 
   /* Preferences decide how the app starts: sprint rules, cues, less motion. */
   const preferences = usePrefs();
@@ -140,6 +144,7 @@ export default function App() {
   const [privateTopic, setPrivateTopic] = useState(() => loadGuestSession()?.topic ?? null);
 
   const { client } = useSupabaseClient();
+  const auth = useAuth({ client });
   const sessionId = useMemo(() => getSessionId(), []);
   const scopeRef = useRef(null);
 
@@ -188,6 +193,27 @@ export default function App() {
     window.location.replace(url.toString());
   }, []);
 
+  const openAuth = useCallback((mode = 'signup') => {
+    setAuthMode(mode);
+    setAuthOpen(true);
+  }, []);
+
+  /*
+   * An account carries your identity, so a name that was only ever generated
+   * ("Guest K3F") is replaced by the one you signed up with. A name you typed
+   * yourself is never overwritten.
+   */
+  const isGeneratedName = (value) => /^guest\b/i.test(String(value ?? '').trim());
+
+  useEffect(() => {
+    if (!auth.isSignedIn) return;
+    const accountName = auth.user?.displayName;
+    if (!accountName) return;
+    if (!isGeneratedName(displayName)) return;
+    handleRename(accountName);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auth.isSignedIn, auth.user?.displayName]);
+
   /* Persist a generated (or URL-seeded) name on first run. */
   useEffect(() => {
     if (!loadDisplayName()) saveDisplayName(displayName);
@@ -202,12 +228,18 @@ export default function App() {
     window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
   }, []);
 
-  const handleRename = useCallback((next) => {
-    const clean = sanitizeDisplayName(next);
-    if (!clean) return;
-    setDisplayName(clean);
-    saveDisplayName(clean);
-  }, []);
+  const handleRename = useCallback(
+    (next) => {
+      const clean = sanitizeDisplayName(next);
+      if (!clean) return;
+      setDisplayName(clean);
+      saveDisplayName(clean);
+      // Best-effort: keep the account's stored name in step. Signed-out is a no-op.
+      auth.updateDisplayName?.(clean);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [auth.status],
+  );
 
   /* ---------------------------- the door, host ---------------------------- */
 
@@ -446,7 +478,7 @@ export default function App() {
           target.isContentEditable);
 
       if (isTyping) return;
-      if (showOnboarding || sessionOpen || settingsOpen || inviteCode) return;
+      if (showOnboarding || sessionOpen || settingsOpen || authOpen || inviteCode) return;
       if (event.code === 'Space' && !event.metaKey && !event.ctrlKey && !event.altKey) {
         event.preventDefault();
         toggleTimer();
@@ -461,7 +493,7 @@ export default function App() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [toggleTimer, showOnboarding, sessionOpen, settingsOpen, inviteCode]);
+  }, [toggleTimer, showOnboarding, sessionOpen, settingsOpen, authOpen, inviteCode]);
 
   /* A tiny, opt-in debug surface: `?debug=1` exposes transport state for tests. */
   useEffect(() => {
@@ -498,6 +530,8 @@ export default function App() {
         activeRoomName={room.name}
         isPrivate={Boolean(host.invite) || Boolean(privateTopic)}
         onOpenSettings={() => setSettingsOpen(true)}
+        auth={auth}
+        onOpenAuth={() => openAuth(auth.isSignedIn ? 'signin' : 'signup')}
       />
 
       <main
@@ -552,8 +586,8 @@ export default function App() {
 
         <footer className="mt-6 flex flex-col items-center justify-between gap-2 border-t border-line/50 pt-5 text-[0.68rem] text-muted sm:flex-row lg:mt-8">
           <p>
-            Goals and preferences stay on this device. Presence is live, in memory, never
-            written to a database.
+            Goals and preferences stay on this device. Accounts are optional — a name and an
+            email, nothing else. Presence is live, in memory, never written to a database.
             <span className="ml-1.5 opacity-60">· build {buildId}</span>
           </p>
           <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
@@ -610,6 +644,18 @@ export default function App() {
         systemReducedMotion={preferences.systemReducedMotion}
         mixer={mixer}
         buildId={buildId}
+        auth={auth}
+        onOpenAuth={openAuth}
+      />
+
+      <AuthScreen
+        open={authOpen}
+        initialMode={authMode}
+        onClose={() => setAuthOpen(false)}
+        auth={auth}
+        displayName={/^guest\b/i.test(displayName) ? '' : displayName}
+        avatarId={sessionId}
+        roomName={room.name}
       />
 
       <KnockToast knocks={host.knocks} onAccept={host.accept} onDecline={host.decline} />

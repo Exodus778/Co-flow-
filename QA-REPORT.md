@@ -164,6 +164,47 @@ for a screen-reader pass (NVDA/VoiceOver) or a real 25-minute focus session. I'd
 
 ---
 
+## 6b. Addendum — optional accounts (build `20261201080615`)
+
+Identity-only auth landed after the first report. Same rules apply: what I could
+not test is named.
+
+**Verified (accounts suite 16/16, plus axe on the new surface with 0 violations).**
+
+- Guests are untouched: the room boots, the timer runs and an invite link resolves
+  with no auth wall anywhere in the path.
+- Signup and signin validation — submit stays disabled until name + real-looking
+  email + 8-character password are present; a wrong password returns
+  *"That email and password don't match an account."* from the live project, not a
+  crash.
+- The `Check your inbox` state, the magic-link *Link sent* state and the
+  Escape-returns-focus-to-the-account-button path, all exercised.
+- No console errors in any auth pass.
+
+**Not verified, and why.**
+
+- **A completed signup/sign-in against the real project.** The suite must not
+  create users in your Supabase project, and I have no admin key; `signUp` with
+  confirm-email on cannot complete from a script either. The success states are
+  proved with the network layer answered locally — behaviour is real, the server
+  round-trip is not.
+- **Email deliverability.** Confirmation and magic-link mail come from Supabase's
+  default sender, which is rate-limited and frequently filtered. Set a custom SMTP
+  provider before telling anyone to sign up.
+- **Rate limits.** Supabase throttles auth requests per hour; hammering the form in
+  a test loop returns 429. The app surfaces the message but does not queue or retry.
+
+**Residual risks.**
+
+- Auth pages have no CSP (S3 still open) — the *only* surface where a typed
+  password exists, so this is now the strongest reason to add one.
+- The session lives in `localStorage` under `coflow.auth`; on a shared machine a
+  signed-in session outlives the tab. Signing out clears it.
+- Magic link + PKCE means the link is bound to the requesting browser; users will
+  try it cross-device and be confused. The copy says so; the failure is Supabase's.
+
+---
+
 ## 6. Not tested — say so before shipping
 
 - **Timer drift <100 ms over 25 backgrounded minutes.** Still uncertified; the tightest

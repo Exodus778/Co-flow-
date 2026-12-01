@@ -1,8 +1,12 @@
-/** TopNav — sticky glass header: brand mark, room state, streak, theme, settings. */
+/** TopNav — sticky glass header: brand mark, room state, streak, account, theme, settings. */
 
-import { Flame, Settings as SettingsIcon } from 'lucide-react';
+import { Flame, Settings as SettingsIcon, UserRound } from 'lucide-react';
 import ThemeSwitcher from './ThemeSwitcher.jsx';
+import Avatar from './Avatar.jsx';
 import { BrandMark, ShieldCheckMark } from './icons/index.jsx';
+
+const displayNameFallback = (auth) =>
+  auth.user?.displayName || auth.user?.email?.split('@')[0] || 'you';
 
 export default function TopNav({
   theme,
@@ -11,7 +15,10 @@ export default function TopNav({
   activeRoomName,
   isPrivate,
   onOpenSettings,
+  auth,
+  onOpenAuth,
 }) {
+  const signedIn = Boolean(auth?.isSignedIn);
   return (
     <header className="sticky top-0 z-30 border-b border-line/60 bg-canvas/80 backdrop-blur-2xl theme-tween">
       <div className="mx-auto flex h-16 w-full max-w-[92rem] 2xl:max-w-[104rem] items-center justify-between gap-3 px-4 sm:h-[4.5rem] sm:px-6 lg:px-8">
@@ -55,6 +62,31 @@ export default function TopNav({
             <span className="tabular-nums">{streakCount}</span>
             <span className="text-muted">today</span>
           </span>
+          {auth && auth.isConfigured !== false ? (
+            <button
+              type="button"
+              onClick={onOpenAuth}
+              aria-label={
+                signedIn ? `Account: ${auth.user?.email ?? 'signed in'}` : 'Sign in or create an account'
+              }
+              title={signedIn ? 'Your account' : 'Sign in — optional'}
+              className="grid h-11 w-11 place-items-center rounded-full border border-line/80 bg-elevated/60 text-muted transition-colors hover:text-ink sm:flex sm:h-9 sm:w-auto sm:gap-2 sm:px-2.5"
+            >
+              {signedIn ? (
+                <Avatar
+                  id={auth.user?.id || auth.user?.email || 'account'}
+                  name={displayNameFallback(auth)}
+                  size="sm"
+                  className="!h-6 !w-6 !text-[0.55rem]"
+                />
+              ) : (
+                <>
+                  <UserRound className="h-4 w-4" strokeWidth={2.1} aria-hidden="true" />
+                  <span className="hidden text-[0.76rem] font-semibold text-ink sm:inline">Sign in</span>
+                </>
+              )}
+            </button>
+          ) : null}
           <ThemeSwitcher theme={theme} onChange={onThemeChange} />
           <button
             type="button"
