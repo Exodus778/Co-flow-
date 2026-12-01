@@ -30,7 +30,14 @@ async def main():
         # ---------- 1. first run ----------
         ctx0, f, err0 = await make(b, seed=False)
         await f.goto(BASE, wait_until="networkidle"); await f.wait_for_timeout(900)
-        check("onboarding shown to a first-time visitor", await f.locator("#onboarding-name").count() == 1)
+        check(
+            "a first-time visitor meets the account page first",
+            await f.locator("[data-auth-surface]").count() == 1
+            and await f.locator("#onboarding-name").count() == 0,
+        )
+        await f.get_by_role("button", name="Continue as a guest").click()
+        await f.wait_for_timeout(800)
+        check("onboarding follows the door", await f.locator("#onboarding-name").count() == 1)
         await f.fill("#onboarding-name", "Ada")
         await f.get_by_role("button", name="Continue").click(); await f.wait_for_timeout(350)
         await f.get_by_role("button", name="Rainy Library").click()

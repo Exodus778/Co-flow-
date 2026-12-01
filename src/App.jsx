@@ -122,20 +122,39 @@ export default function App() {
   const [notice, setNotice] = useState(null);
   const [sessionOpen, setSessionOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [authOpen, setAuthOpen] = useState(false);
+  /* ------------------------------- the door -------------------------------- */
+
+  /*
+   * The account page is the first thing a new visitor sees. It is a doorway, not
+   * a wall: answering it either way (sign in, or continue as a guest) is
+   * remembered on this device, so only the first visit pays for it.
+   *
+   * Invite links skip it entirely; a link from a friend should never meet an
+   * account form. Devices that completed setup before this existed are treated
+   * as answered, so nobody is asked twice for the same thing.
+   */
+  const inviteParam = useMemo(
+    () => new URLSearchParams(window.location.search).get('i'),
+    [],
+  );
+  const onboardedBefore = readStorage(STORAGE_KEYS.onboarded, (value) => value === true, false) === true;
+
+  const [doorAnswered, setDoorAnswered] = useState(
+    () =>
+      Boolean(inviteParam) ||
+      onboardedBefore ||
+      readStorage(STORAGE_KEYS.door, (value) => value === true, false) === true,
+  );
+  const [authOpen, setAuthOpen] = useState(() => !doorAnswered);
   const [authMode, setAuthMode] = useState('signup');
 
   /* Preferences decide how the app starts: sprint rules, cues, less motion. */
   const preferences = usePrefs();
-  const [showOnboarding, setShowOnboarding] = useState(
-    () => readStorage(STORAGE_KEYS.onboarded, (value) => value === true, false) !== true,
-  );
+  const [showOnboarding, setShowOnboarding] = useState(!onboardedBefore);
 
   /* ----------------------------- invite state ----------------------------- */
 
-  const [inviteCode, setInviteCode] = useState(
-    () => new URLSearchParams(window.location.search).get('i'),
-  );
+  const [inviteCode, setInviteCode] = useState(inviteParam);
   const parsedInvite = useMemo(
     () => (inviteCode ? parseInviteCode(inviteCode) : null),
     [inviteCode],
@@ -198,6 +217,17 @@ export default function App() {
     setAuthMode(mode);
     setAuthOpen(true);
   }, []);
+
+  /*
+   * Leaving the doorway, by signing in or by taking the guest path, answers it
+   * for this device. A signed-in visitor obviously never needs it again, and an
+   * invite link never counts: that visitor did not come here for an account.
+   */
+  const closeAuth = useCallback(() => {
+    setAuthOpen(false);
+    setDoorAnswered(true);
+    if (!inviteParam) writeStorage(STORAGE_KEYS.door, true);
+  }, [inviteParam]);
 
   /*
    * An account carries your identity, so a name that was only ever generated
@@ -545,6 +575,12 @@ export default function App() {
 
   return (
     <div className="min-h-dvh">
+      {/*
+       * Until the door is answered, the room is not on the page at all: hidden
+       * keeps it out of the tab order and off screen readers, so the first thing
+       * a visitor meets is the account page and nothing behind it.
+       */}
+      <div hidden={!doorAnswered}>
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:rounded-full focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-onaccent"
@@ -680,10 +716,13 @@ export default function App() {
       />
 
 
+      </div>
+
       <AuthScreen
         open={authOpen}
+        landing={!doorAnswered}
         initialMode={authMode}
-        onClose={() => setAuthOpen(false)}
+        onClose={closeAuth}
         auth={auth}
         displayName={/^guest\b/i.test(displayName) ? '' : displayName}
         theme={theme}
@@ -693,7 +732,7 @@ export default function App() {
       <KnockToast knocks={host.knocks} onAccept={host.accept} onDecline={host.decline} />
 
       <Onboarding
-        open={showOnboarding}
+        open={showOnboarding && doorAnswered}
         initialName={displayName}
         initialRoomId={roomId}
         initialMinutes={timer.mode.minutes}

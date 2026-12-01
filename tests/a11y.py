@@ -62,14 +62,22 @@ async def main():
     async with async_playwright() as p:
         browser = await p.chromium.launch(executable_path=CH, args=LAUNCH_ARGS)
 
-        # ------------------------------------------------ first run (onboarding)
+        # ---------------------------------------- first run: door, then setup
         ctx = await browser.new_context(viewport={"width": 1280, "height": 900})
         page = await ctx.new_page()
         await page.goto(BASE, wait_until="load")
         await page.wait_for_timeout(1400)
+        if await page.locator("[data-auth-surface]").count():
+            await run_axe(page, "first run, the door")
+        if await page.get_by_role("button", name="Continue as a guest").count():
+            await page.get_by_role("button", name="Continue as a guest").click()
+            await page.wait_for_timeout(800)
         if await page.locator("#onboarding-name").count():
             await run_axe(page, "onboarding")
-        await ctx.close()
+            await ctx.close()
+        else:
+            check("first run reaches onboarding from the door", False, "onboarding not shown")
+            await ctx.close()
 
         # ------------------------------------------------ the room, three themes
         for theme, title in [("midnight", "Midnight"), ("matcha", "Matcha"), ("paper", "Paper")]:

@@ -79,6 +79,7 @@ function LineField({ id, label, children, strength }) {
 }
 
 export default function AuthScreen({
+  landing = false,
   open,
   initialMode = 'signup',
   onClose,
@@ -315,14 +316,28 @@ export default function AuthScreen({
           </div>
 
           <div className="justify-self-end">
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close and go back to the room"
-              className="grid h-11 w-11 place-items-center rounded-full border border-line/70 text-muted transition-colors hover:border-accent/40 hover:text-ink"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
+            {landing ? (
+              /* First run: the way past the door has to be visible without a
+                 scroll, so it is a labelled button rather than a bare X. */
+              <button
+                type="button"
+                onClick={onClose}
+                className="flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line/70 px-3.5 text-[0.78rem] font-semibold text-muted transition-colors hover:border-accent/40 hover:text-ink sm:gap-2 sm:px-4"
+              >
+                <span className="sm:hidden">Guest</span>
+                <span className="hidden sm:inline">Enter as a guest</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close and go back to the room"
+                className="grid h-11 w-11 place-items-center rounded-full border border-line/70 text-muted transition-colors hover:border-accent/40 hover:text-ink"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
           </div>
         </div>
 
@@ -391,7 +406,7 @@ export default function AuthScreen({
                 </button>
               </div>
             ) : (
-              <form onSubmit={submit} className="mt-8 text-left sm:mt-9" noValidate>
+              <form onSubmit={submit} className={`text-left ${landing ? 'mt-6 sm:mt-7' : 'mt-8 sm:mt-9'}`} noValidate>
                 <div className="space-y-5 sm:space-y-7">
                   {mode === 'signup' ? (
                     <LineField id="auth-name" label="What should we call you">
@@ -530,7 +545,7 @@ export default function AuthScreen({
                   We keep your email and your name. Nothing else leaves this browser.
                 </p>
 
-                <div className="mt-7 border-t border-line/70 pt-5 text-center">
+                <div className={`border-t border-line/70 pt-4 text-center ${landing ? 'mt-5' : 'mt-7 pt-5'}`}>
                   <button
                     type="button"
                     onClick={onClose}

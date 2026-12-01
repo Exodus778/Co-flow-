@@ -9,7 +9,13 @@ from playwright.async_api import async_playwright
 
 from _harness import BASE, CHROME as CH, LAUNCH_ARGS, check, summarise
 
+DOOR = """
+localStorage.setItem('coflow.v1:door', JSON.stringify(true));
+"""
+
+
 async def boot(ctx, url=BASE + "?debug=1"):
+    await ctx.add_init_script(DOOR)
     page = await ctx.new_page()
     errors = []
     page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))

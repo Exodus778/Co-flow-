@@ -242,7 +242,72 @@ async def main():
         )
         await ctx.close()
 
-        all_errors = errors + errors2 + errors3 + errors4
+        # ------------------------------- 9. the door greets a clean device
+        ctx, page, door_errors = await browser.new_context(
+            viewport={"width": 1440, "height": 950}
+        ), None, None
+        ctx = ctx
+        page = await ctx.new_page()
+        door_errors = []
+        page.on("pageerror", lambda e: door_errors.append(f"pageerror: {e}"))
+        page.on("console", lambda m: door_errors.append(m.text) if m.type == "error" else None)
+        await page.goto(BASE, wait_until="load")
+        await page.wait_for_timeout(1500)
+
+        door = page.locator("[data-auth-surface]")
+        check("a clean device lands on the account page", await door.count() == 1)
+        check(
+            "setup does not appear before the door is answered",
+            await page.locator("#onboarding-name").count() == 0,
+        )
+        check(
+            "the doorway still leaves the room un-asked",
+            await page.get_by_role("button", name="Start focus").count() == 0
+            or not await page.get_by_role("button", name="Start focus").is_visible(),
+        )
+
+        await page.get_by_role("button", name="Continue as a guest").click()
+        await page.wait_for_timeout(900)
+        check(
+            "the guest path leads straight into setup",
+            await page.locator("#onboarding-name").count() == 1,
+        )
+        await page.get_by_role("button", name="Skip setup").click()
+        await page.wait_for_timeout(700)
+        check(
+            "the room arrives after setup, with the door gone",
+            await page.get_by_role("button", name="Start focus").count() == 1
+            and await door.count() == 0,
+        )
+
+        await page.reload(wait_until="load")
+        await page.wait_for_timeout(1400)
+        check(
+            "answering the door once is enough for this device",
+            await page.locator("[data-auth-surface]").count() == 0
+            and await page.get_by_role("button", name="Start focus").count() == 1,
+        )
+        check("no console errors on the door pass", door_errors == [], str(door_errors[:2]))
+        await page.screenshot(path="/home/user/shots/door-first-run.png")
+        await ctx.close()
+
+        # an invite link never meets the door
+        ctx, page, invite_errors = await browser.new_context(
+            viewport={"width": 1440, "height": 950}
+        ), None, None
+        page = await ctx.new_page()
+        invite_errors = []
+        page.on("pageerror", lambda e: invite_errors.append(f"pageerror: {e}"))
+        await page.goto(BASE + "?i=garbage-code", wait_until="load")
+        await page.wait_for_timeout(1400)
+        check(
+            "an invite link skips the account page entirely",
+            await page.locator("[data-auth-surface]").count() == 0 and invite_errors == [],
+            str(invite_errors[:1]),
+        )
+        await ctx.close()
+
+        all_errors = errors + errors2 + errors3 + errors4 + door_errors
         check("no console errors across the auth pass", all_errors == [], str(all_errors[:3]))
         await browser.close()
     return summarise()

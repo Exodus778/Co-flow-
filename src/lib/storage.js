@@ -18,6 +18,7 @@ export const STORAGE_KEYS = Object.freeze({
   identity: 'identity',
   timer: 'timer',
   onboarded: 'onboarded',
+  door: 'door',
   prefs: 'prefs',
 });
 

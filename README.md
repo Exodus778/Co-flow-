@@ -130,6 +130,14 @@ leaves the browser is `{ name }` on a check-off.
 
 ## Accounts (optional, identity only)
 
+**The account page is the front door.** A new visitor lands on it, not on the room
+and not on setup. It is a doorway rather than a wall: `Enter as a guest` sits in the
+header on the first run and again at the foot of the page, and either it or a real
+sign-in answers the question for this device (`coflow.v1:door`), so the second
+visit goes straight to the room. Setup follows the door, and an invite link skips
+both, because a link from a friend should never meet an account form. Devices that
+had already finished setup are treated as answered, so nobody is asked twice.
+
 CoFlow works exactly as before without an account: no wall, no prompt on first
 run, invite links unchanged. Signing in buys one thing, **your name and its
 colour follow you to another browser**, and nothing else. Goals, streak, theme,
@@ -202,7 +210,7 @@ src/
     SettingsSheet.jsx        name, appearance, sprint rules, sound, about
     InviteLanding.jsx        guest door screen
     KnockToast.jsx           host door bell
-    Onboarding.jsx           name → room → length, shown once
+    Onboarding.jsx           name → room → length, shown once, after the door
     BottomSheet.jsx          sheet on phones, dialog on desktop
     RoomHeader.jsx           cover, emblem, presence, session pills
     RoomPresence.jsx         avatar row / illustrated empty state
@@ -222,7 +230,7 @@ public/fonts/                Spectral + Karla, woff2, latin subset (84 KB)
 
 ### Storage keys
 
-`coflow.v1:{theme, goals, mixer, room, identity, timer, onboarded, prefs}`, all
+`coflow.v1:{theme, goals, mixer, room, identity, timer, onboarded, door, prefs}`, all
 reads go through a validator, all writes are wrapped, and a malformed payload can
 never crash hydration.
 
@@ -270,9 +278,9 @@ to everything. Tailwind gets two families: `font-display` and `font-ui`.
 ## Verification
 
 `npm run verify` runs six browser suites against the built app (`tests/`, ~2½ minutes):
-core flows (15), settings (22), accounts (18), security/adversarial (15),
-production/serving (23) and accessibility via axe-core (9). The last full pass was
-**102/102** on build `20261201104512`; the detailed report with findings and residual
+core flows (16), settings (22), accounts (26), security/adversarial (15),
+production/serving (23) and accessibility via axe-core (10). The last full pass was
+**112/112** on build `20261201112025`; the detailed report with findings and residual
 risks is [`QA-REPORT.md`](./QA-REPORT.md).
 
 Several of those checks are house rules rather than features: the production suite
@@ -296,7 +304,9 @@ third public visitor:
 
 | Check | Result |
 | --- | --- |
-| Onboarding shown once, completes into a sprint | pass |
+| First visit meets the account page, then onboarding, then the room | pass |
+| Answering the door once is remembered on the device | pass |
+| An invite link never meets the account page | pass |
 | Chosen room and length applied | pass |
 | Invite link minted (247 chars, signed) | pass |
 | Guest sees door screen; host receives knock | pass |
