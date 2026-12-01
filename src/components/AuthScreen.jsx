@@ -255,8 +255,11 @@ export default function AuthScreen({
           setResendIn(45);
           setResendNote('');
         } else {
+          /* Confirmation is off on this project, so the account exists and is
+             signed in already. Sitting on a notice would be a dead end; walk
+             them through the door they just came in by. */
           setPhase('idle');
-          setNotice('You’re in. Your name now follows you between browsers.');
+          onClose();
         }
       } else {
         await auth.signIn({ email, password });

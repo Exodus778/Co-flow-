@@ -152,8 +152,11 @@ profiles, no sessions, no rows anyone could query later.
   lines rather than boxes. The theme control is a single swatch in the top left
   that opens the three palettes only when you press it, then folds away again; the
   guest link sits at the bottom, always.
-* **Confirm email is on.** A fresh signup shows *Check your inbox* instead of
-  dropping you into a session; you finish by clicking the link.
+* **Confirm email is off on this project.** A fresh signup is signed in on the
+  spot and walks straight through the door into setup; no mail is involved, which
+  is the only honest default while no SMTP sender is connected. The
+  *Check your inbox* screen and its resend are still there, and they take over the
+  moment confirmation is switched back on.
 * **Magic links are PKCE.** The link only completes in the browser that asked
   for it. Opening it on a phone from a desktop request fails by design; ask for
   a new link there instead.
@@ -166,8 +169,9 @@ profiles, no sessions, no rows anyone could query later.
   The app applies the 8-character minimum and a strength hint, nothing cleverer.
 
 ### Project settings this relies on
-**Mail is the one thing the app cannot supply.** Supabase's built-in sender is a
-test service: it delivers only to addresses on the project's own team, sends at
+**Mail is the one thing the app cannot supply**, and today nothing depends on it:
+confirmation is off, so signup needs no email. Turn it back on once a sender is
+connected. Supabase's built-in sender is a test service: it delivers only to addresses on the project's own team, sends at
 most a couple of messages an hour for the whole project, and answers everyone else
 with `email_address_not_authorized`. With `mailer_autoconfirm` off, that means
 signup confirmations and magic links silently go nowhere for real users. Connect
