@@ -292,6 +292,12 @@ to everything. Tailwind gets two families: `font-display` and `font-ui`.
 
 ---
 
+## What would come next
+
+A prioritised list lives in [`NEXT-STEPS.md`](./NEXT-STEPS.md): the sender and the
+password reset before real users, the offline shell, the data export, and the
+small handful of decisions still open.
+
 ## Verification
 
 `npm run verify` runs six browser suites against the built app (`tests/`, ~2½ minutes):
