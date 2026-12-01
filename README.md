@@ -166,6 +166,19 @@ profiles, no sessions, no rows anyone could query later.
   The app applies the 8-character minimum and a strength hint, nothing cleverer.
 
 ### Project settings this relies on
+**Mail is the one thing the app cannot supply.** Supabase's built-in sender is a
+test service: it delivers only to addresses on the project's own team, sends at
+most a couple of messages an hour for the whole project, and answers everyone else
+with `email_address_not_authorized`. With `mailer_autoconfirm` off, that means
+signup confirmations and magic links silently go nowhere for real users. Connect
+custom SMTP under Authentication, Emails, SMTP Settings (Resend, Postmark, SES and
+friends all work) and raise the limit under Authentication, Rate Limits. Until then
+the account surface says so in plain words instead of pretending, and both waiting
+screens carry a resend that counts down with the project's one-a-minute rule.
+
+`site_url` is `http://localhost:5173` and the redirect allow list covers the local
+dev and preview ports plus `https://*.e2b.app/**`; add your production origin
+before going live, or every confirmation link will bounce to the wrong host.
 
 | Setting | Needs to be | Why |
 | --- | --- | --- |
@@ -278,9 +291,9 @@ to everything. Tailwind gets two families: `font-display` and `font-ui`.
 ## Verification
 
 `npm run verify` runs six browser suites against the built app (`tests/`, ~2½ minutes):
-core flows (16), settings (22), accounts (26), security/adversarial (15),
+core flows (16), settings (22), accounts (27), security/adversarial (15),
 production/serving (23) and accessibility via axe-core (10). The last full pass was
-**112/112** on build `20261201112025`; the detailed report with findings and residual
+**113/113** on build 20261201123206; the detailed report with findings and residual
 risks is [`QA-REPORT.md`](./QA-REPORT.md).
 
 Several of those checks are house rules rather than features: the production suite

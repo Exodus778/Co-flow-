@@ -94,9 +94,20 @@ export default function AuthScreen({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [phase, setPhase] = useState('idle'); // idle | submitting | confirm | link-sent
+  /* idle | submitting | confirm | link-sent */
+  const [phase, setPhase] = useState('idle');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [resendIn, setResendIn] = useState(0);
+  const [resendNote, setResendNote] = useState('');
+
+  /* Supabase allows one send a minute per address, so the resend button waits
+     with it rather than letting a second press fail. */
+  useEffect(() => {
+    if (resendIn <= 0) return undefined;
+    const timeout = window.setTimeout(() => setResendIn((value) => Math.max(0, value - 1)), 1000);
+    return () => window.clearTimeout(timeout);
+  }, [resendIn]);
 
   const scopeRef = useRef(null);
   const emailRef = useRef(null);
@@ -241,6 +252,8 @@ export default function AuthScreen({
         const result = await auth.signUp({ email, password, name });
         if (result?.needsConfirmation) {
           setPhase('confirm');
+          setResendIn(45);
+          setResendNote('');
         } else {
           setPhase('idle');
           setNotice('You’re in. Your name now follows you between browsers.');
@@ -267,11 +280,44 @@ export default function AuthScreen({
     try {
       await auth.sendMagicLink({ email });
       setPhase('link-sent');
+      setResendIn(45);
+      setResendNote('');
     } catch (problem) {
       setPhase('idle');
       setError(problem.message ?? 'We couldn’t send that link.');
     }
   };
+
+  /* Ask for the mail again, within the project's own limits. */
+  const resend = async () => {
+    setResendNote('');
+    setError('');
+    try {
+      if (phase === 'confirm') await auth.resendConfirmation({ email });
+      else await auth.sendMagicLink({ email });
+      setResendIn(45);
+      setResendNote('Sent again. It can take a minute to land.');
+    } catch (problem) {
+      setResendNote(problem.message ?? 'That did not go through. Try again shortly.');
+      setResendIn(10);
+    }
+  };
+
+  const resendButton = (
+    <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+      <button
+        type="button"
+        onClick={resend}
+        disabled={resendIn > 0 || phase === 'submitting'}
+        className="text-[0.82rem] font-bold text-accent underline decoration-accent/40 underline-offset-4 transition-opacity disabled:text-muted disabled:decoration-line"
+      >
+        {resendIn > 0 ? `Send it again in ${resendIn}s` : 'Send it again'}
+      </button>
+      <span className="text-[0.72rem] text-muted">
+        Nothing after a minute? Look in spam first.
+      </span>
+    </div>
+  );
 
   const inputClass =
     'h-12 w-full bg-transparent pr-9 text-[0.95rem] text-ink placeholder:text-muted/60 outline-none';
@@ -386,6 +432,12 @@ export default function AuthScreen({
                 >
                   Already confirmed? Sign in
                 </button>
+                {resendButton}
+                {resendNote ? (
+                  <p className="mt-2 text-[0.76rem] font-medium text-ink" role="status">
+                    {resendNote}
+                  </p>
+                ) : null}
               </div>
             ) : phase === 'link-sent' ? (
               <div role="status" className="mt-8 border-t border-line/80 pt-6 text-left">
@@ -404,6 +456,12 @@ export default function AuthScreen({
                 >
                   Use a password instead
                 </button>
+                {resendButton}
+                {resendNote ? (
+                  <p className="mt-2 text-[0.76rem] font-medium text-ink" role="status">
+                    {resendNote}
+                  </p>
+                ) : null}
               </div>
             ) : (
               <form onSubmit={submit} className={`text-left ${landing ? 'mt-6 sm:mt-7' : 'mt-8 sm:mt-9'}`} noValidate>

@@ -31,6 +31,15 @@ function friendlyError(error) {
   if (message.includes('user already registered')) return 'That email already has an account. Sign in instead.';
   if (message.includes('password should be at least')) return `Passwords need at least ${MIN_PASSWORD_LENGTH} characters.`;
   if (message.includes('unable to validate email') || message.includes('invalid email')) return 'That doesn’t look like an email address.';
+  if (
+    message.includes('email address not authorized') ||
+    message.includes('email_address_not_authorized')
+  ) {
+    return 'This project can only email its own team until a mail service is connected. Sit down as a guest, or ask the owner to add SMTP.';
+  }
+  if (message.includes('over_email_send_rate_limit') || message.includes('email rate limit')) {
+    return 'The mail limit for this project is used up. It resets within the hour, and a connected mail service raises it.';
+  }
   if (message.includes('rate limit') || message.includes('too many')) return 'Too many attempts. Wait a minute and try again.';
   if (message.includes('signups not allowed')) return 'Sign-ups are closed on this project.';
   if (message.includes('failed to fetch') || message.includes('network')) return 'We couldn’t reach the server. Check your connection.';
@@ -222,6 +231,28 @@ export function useAuth({ client } = {}) {
     [redirectTo, requireClient],
   );
 
+  const resendConfirmation = useCallback(
+    async ({ email }) => {
+      setBusy(true);
+      try {
+        const instance = await requireClient();
+        if (!instance) throw new Error('Accounts are unavailable right now.');
+        const { error } = await instance.auth.resend({
+          type: 'signup',
+          email: String(email ?? '').trim(),
+          options: { emailRedirectTo: redirectTo },
+        });
+        if (error) throw error;
+        setBusy(false);
+        return { email: String(email ?? '').trim() };
+      } catch (error) {
+        setBusy(false);
+        throw new Error(friendlyError(error));
+      }
+    },
+    [redirectTo, requireClient],
+  );
+
   const signOut = useCallback(async () => {
     setBusy(true);
     try {
@@ -262,6 +293,7 @@ export function useAuth({ client } = {}) {
     signUp,
     signIn,
     sendMagicLink,
+    resendConfirmation,
     signOut,
     updateDisplayName,
   };

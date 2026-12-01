@@ -196,6 +196,16 @@ async def main():
             f"alerts={await page.get_by_role('alert').count()}",
         )
         await page.screenshot(path="/home/user/shots/auth-confirm.png")
+
+        # a lost email must not be a dead end: the resend control is right there,
+        # counting down with the project's own one-a-minute limit
+        resend = surface.get_by_role("button", name=re.compile("^Send it again"))
+        resend_text = (await resend.inner_text()) if await resend.count() else ""
+        check(
+            "the check-your-inbox state offers a resend with a countdown",
+            await resend.count() == 1 and "in 4" in resend_text,
+            resend_text,
+        )
         await ctx.close()
 
         # --------------------------------------- 6. simulated magic-link send
