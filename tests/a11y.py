@@ -124,8 +124,11 @@ async def main():
                 await page.wait_for_timeout(900)
                 await run_axe(page, "account screen")
 
-                # the theme menu, open, is a second surface with its own focus order
-                await page.get_by_role("button", name=re.compile("^Colour theme")).click()
+                # the theme menu, open, is a second surface with its own focus order.
+                # The header keeps its own picker behind the page, so scope to the
+                # account surface rather than matching both.
+                surface = page.locator("[data-auth-surface]")
+                await surface.get_by_role("button", name=re.compile("^Colour theme")).click()
                 await page.wait_for_timeout(500)
                 await run_axe(page, "account screen, theme menu open")
             await ctx.close()

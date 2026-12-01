@@ -2,7 +2,7 @@
 
 import { Settings as SettingsIcon, UserRound } from 'lucide-react';
 import { StreakGlyph } from './icons/index.jsx';
-import ThemeSwitcher from './ThemeSwitcher.jsx';
+import { ThemeDropdown } from './ThemeSwitcher.jsx';
 import Avatar from './Avatar.jsx';
 import { BrandMark, ShieldCheckMark } from './icons/index.jsx';
 
@@ -88,7 +88,7 @@ export default function TopNav({
               )}
             </button>
           ) : null}
-          <ThemeSwitcher theme={theme} onChange={onThemeChange} />
+          <ThemeDropdown theme={theme} onChange={onThemeChange} align="end" dense />
           <button
             type="button"
             onClick={onOpenSettings}

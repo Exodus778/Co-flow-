@@ -202,13 +202,37 @@ async def main():
         )
         check("cumulative layout shift is negligible", cls < 0.1, f"CLS={cls}")
 
-        themes = {}
+        # The header picker is one swatch until it is asked: no theme option is
+        # in the document while it is shut, and every choice closes it again.
+        picker_ok = {}
         for theme in ["Midnight", "Matcha", "Paper"]:
             before = len(errors)
-            await page.get_by_role("button", name=theme).first.click()
-            await page.wait_for_timeout(900)
-            themes[theme] = len(errors) - before
-        check("theme switching produces no console errors", sum(themes.values()) == 0, json.dumps(themes))
+            shut = await page.get_by_role("button", name=theme, exact=True).count()
+            trigger = page.get_by_role("button", name=re.compile("^Colour theme"))
+            await trigger.click()
+            await page.wait_for_timeout(250)
+            await page.get_by_role("button", name=theme, exact=True).click()
+            await page.wait_for_timeout(600)
+            reopened = await page.get_by_role("button", name=theme, exact=True).count()
+            applied = await page.evaluate("() => document.documentElement.dataset.theme")
+            picker_ok[theme] = {
+                "shut_before": shut,
+                "shut_after": reopened,
+                "theme": applied,
+                "errors": len(errors) - before,
+            }
+        check(
+            "the header theme picker opens on demand and folds away after a choice",
+            all(v["shut_before"] == 0 and v["shut_after"] == 0 for v in picker_ok.values())
+            and picker_ok["Matcha"]["theme"] == "matcha"
+            and picker_ok["Paper"]["theme"] == "paper",
+            json.dumps(picker_ok),
+        )
+        check(
+            "theme switching produces no console errors",
+            sum(v["errors"] for v in picker_ok.values()) == 0,
+            json.dumps(picker_ok),
+        )
 
         widths = {}
         for width in [320, 390, 768, 1024, 1920]:

@@ -61,7 +61,10 @@ themselves. Three separate switches in Settings decide which families speak.
 80 characters, plain text, sanitised, stored locally.
 
 **Three themes**, Midnight, Matcha, Paper. Each is a set of CSS-variable triples,
-so switching is one attribute change plus a colour transition.
+so switching is one attribute change plus a colour transition. The header carries a
+single swatch that opens the three choices on click and closes on a pick, an
+Escape or a click outside; the Settings sheet, which is already open, lists them
+directly.
 
 **Shared rooms**, Supabase Realtime presence on a per-room topic. Presence
 carries `{ name, task, state, modeId, minutes, sprintEndsAt }`, all validated and
@@ -268,14 +271,16 @@ to everything. Tailwind gets two families: `font-display` and `font-ui`.
 
 `npm run verify` runs six browser suites against the built app (`tests/`, ~2½ minutes):
 core flows (15), settings (22), accounts (18), security/adversarial (15),
-production/serving (22) and accessibility via axe-core (9). The last full pass was
-**101/101** on build `20261201103414`; the detailed report with findings and residual
+production/serving (23) and accessibility via axe-core (9). The last full pass was
+**102/102** on build `20261201104512`; the detailed report with findings and residual
 risks is [`QA-REPORT.md`](./QA-REPORT.md).
 
-Two of those checks are house rules rather than features: the production suite
-decompresses the shipped bundle and fails on a single em dash or en dash, and the
-settings suite asserts that six ambience channels are listed, that the quiet cues
-switch persists, and that no stock flame or sparkle icon survives on the room.
+Several of those checks are house rules rather than features: the production suite
+decompresses the shipped bundle and fails on a single em dash or en dash, asserts
+that the header theme picker shows no options until it is pressed and folds away
+again after a choice, and the settings suite asserts that six ambience channels are
+listed, that the quiet cues switch persists, and that no stock flame or sparkle
+icon survives on the room.
 
 The accounts suite never creates a user: the failure paths (wrong password, bad
 input) run against the real project because they write nothing, and the success

@@ -1,10 +1,10 @@
 /**
  * ThemeSwitcher, the colour control, in two shapes.
  *
- * `ThemeSwitcher` is the segmented row the header uses: every theme visible, one
- * click to change. `ThemeDropdown` is the collapsed version the account page
- * uses: a single swatch that opens the three choices only when you ask for them,
- * then gets out of the way again.
+ * `ThemeDropdown` is the shape the app ships: a single swatch that opens the
+ * three choices only when you ask for them, then folds itself away again.
+ * `ThemeSwitcher` is the segmented row kept for the Settings sheet, where the
+ * options sit inside an already-opened dialog and belong on the page.
  *
  * Both share the same swatch markup and the same pressed-state semantics, so a
  * screen reader hears one control, not two. The colour cross-fade itself is
@@ -90,7 +90,13 @@ export default function ThemeSwitcher({ theme, onChange, label = 'Colour theme',
   );
 }
 
-export function ThemeDropdown({ theme, onChange, label = 'Colour theme' }) {
+export function ThemeDropdown({
+  theme,
+  onChange,
+  label = 'Colour theme',
+  align = 'start',
+  dense = false,
+}) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
   const triggerRef = useRef(null);
@@ -142,7 +148,9 @@ export function ThemeDropdown({ theme, onChange, label = 'Colour theme' }) {
         aria-controls={open ? menuId : undefined}
         aria-label={`${label}: ${active.name}`}
         onClick={() => setOpen((value) => !value)}
-        className="group flex h-11 items-center gap-2 rounded-full border border-line/80 bg-elevated/60 pl-3 pr-2.5 text-muted transition-colors duration-200 hover:border-accent/40 hover:text-ink sm:h-10"
+        className={`group flex h-11 items-center gap-2 rounded-full border border-line/80 bg-elevated/60 pl-3 pr-2.5 text-muted transition-colors duration-200 hover:border-accent/40 hover:text-ink ${
+          dense ? 'sm:h-9' : 'sm:h-10'
+        }`}
       >
         <span data-theme-id={active.id} className="flex items-center">
           <Swatch option={active} isActive size="sm" />
@@ -159,7 +167,9 @@ export function ThemeDropdown({ theme, onChange, label = 'Colour theme' }) {
           id={menuId}
           role="group"
           aria-label={label}
-          className="absolute left-0 top-full z-20 mt-2 flex items-center gap-1 rounded-full border border-line/80 bg-surface/95 p-1 shadow-lift backdrop-blur-md theme-tween"
+          className={`absolute top-full z-20 mt-2 flex items-center gap-1 rounded-full border border-line/80 bg-surface/95 p-1 shadow-lift backdrop-blur-md theme-tween ${
+            align === 'end' ? 'right-0' : 'left-0'
+          }`}
         >
           {THEMES.map((option) => {
             const isActive = option.id === theme;
