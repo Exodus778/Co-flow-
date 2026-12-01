@@ -1,5 +1,5 @@
 /**
- * MobileControlBar — thumb-reachable transport that appears once the hero timer
+ * MobileControlBar, thumb-reachable transport that appears once the hero timer
  * card scrolls out of view. Desktop never sees it.
  */
 

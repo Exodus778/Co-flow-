@@ -1,5 +1,5 @@
 /**
- * ErrorBoundary — keeps a runtime crash from turning the app into a blank page.
+ * ErrorBoundary, keeps a runtime crash from turning the app into a blank page.
  *
  * Renders a themed recovery card with the error message, plus a reload action.
  * (The pre-mount equivalent lives in index.html for the case where the bundle

@@ -1,5 +1,5 @@
 /**
- * RoomSelector — horizontal, thumb-scrollable room tabs.
+ * RoomSelector, horizontal, thumb-scrollable room tabs.
  *
  * Each room carries its own emblem, so the four rooms are distinguishable before
  * you read a single word. Scrolls on mobile (no page overflow), wraps on desktop.

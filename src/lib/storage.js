@@ -1,5 +1,5 @@
 /**
- * storage.js — safe persistence.
+ * storage.js, safe persistence.
  *
  * Everything written to localStorage is namespaced, JSON-encoded and read back
  * through an explicit validator. A malformed payload can therefore never crash

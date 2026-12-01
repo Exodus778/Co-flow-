@@ -1,5 +1,5 @@
 /**
- * Avatar — a deterministic identity puck.
+ * Avatar, a deterministic identity puck.
  *
  * No photos, no uploads, no external images: the gradient comes from a hash of
  * the peer id (see lib/identityColor.js), the initials from the display name,

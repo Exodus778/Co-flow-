@@ -1,5 +1,5 @@
 /**
- * usePomodoro — drift-free sprint engine with selectable durations.
+ * usePomodoro, drift-free sprint engine with selectable durations.
  *
  * The single source of truth is an absolute `endsAt` timestamp. Every tick (and
  * every tab-visibility change) recomputes `remaining = endsAt - Date.now()`, so
@@ -7,8 +7,8 @@
  * desynchronise the countdown the way a naive `setInterval` decrement would.
  *
  * Durations are data, not constants: every mode carries its own length, the
- * user can change it (5–180 min), and a sprint adopted from another person
- * carries its own length too — a 90-minute block travels intact.
+ * user can change it (5 to 180 min), and a sprint adopted from another person
+ * carries its own length too, a 90-minute block travels intact.
  *
  * The running sprint is persisted, so reloading the tab resumes the same clock
  * instead of silently losing a 50-minute block.
@@ -144,7 +144,7 @@ export function usePomodoro({ onComplete, prefs } = {}) {
     }
   }, []);
 
-  /** Recompute from the clock — the only place remaining time is derived. */
+  /** Recompute from the clock, the only place remaining time is derived. */
   const sync = useCallback(() => {
     if (endsAtRef.current === 0) return remainingRef.current;
     return Math.max(0, endsAtRef.current - Date.now());
@@ -168,7 +168,7 @@ export function usePomodoro({ onComplete, prefs } = {}) {
 
     /*
      * Optionally roll straight into the break. Deferred by a beat so the
-     * completion toast and the finished ring are seen first — and guarded on
+     * completion toast and the finished ring are seen first, and guarded on
      * the status, so pressing start or switching mode in that beat wins.
      */
     const isFocusBlock = finished.id === 'focus' || finished.id === 'deep';
@@ -193,8 +193,10 @@ export function usePomodoro({ onComplete, prefs } = {}) {
         ? (durationsRef.current[modeRef.current] ?? 25) * 60 * 1000
         : remainingRef.current;
     endsAtRef.current = Date.now() + Math.max(base, 0);
+    const wasPaused = statusRef.current === STATUS.paused;
     commitRemaining(Math.max(base, 0));
     commitStatus(STATUS.running);
+    playChime(wasPaused ? 'resume' : 'start');
   }, [commitRemaining, commitStatus]);
 
   const pause = useCallback(() => {
@@ -203,6 +205,7 @@ export function usePomodoro({ onComplete, prefs } = {}) {
     endsAtRef.current = 0;
     commitRemaining(nextRemaining);
     commitStatus(STATUS.paused);
+    playChime('pause');
   }, [commitRemaining, commitStatus, sync]);
 
   const toggle = useCallback(() => {
@@ -249,7 +252,7 @@ export function usePomodoro({ onComplete, prefs } = {}) {
 
       setDurations((current) => {
         const updated = { ...current, [target]: next };
-        // A break is a fifth of the block — unless the user pinned one.
+        // A break is a fifth of the block, unless the user pinned one.
         if ((target === 'focus' || target === 'deep') && prefsRef.current?.breakRule !== 'fixed') {
           updated.short = Math.min(15, Math.max(3, Math.round(next * 0.2)));
         }
@@ -303,7 +306,7 @@ export function usePomodoro({ onComplete, prefs } = {}) {
 
   /**
    * Schedule a sprint that starts at a shared timestamp (invite links carry one).
-   * Returns false when the start is implausible — more than a minute in the past
+   * Returns false when the start is implausible, more than a minute in the past
    * or absurdly far in the future.
    */
   const scheduleSprint = useCallback(
@@ -402,7 +405,7 @@ export function usePomodoro({ onComplete, prefs } = {}) {
     } else if (status === STATUS.complete) {
       document.title = 'Sprint complete · CoFlow';
     } else {
-      document.title = 'CoFlow — Focus rooms for calm momentum';
+      document.title = 'CoFlow: quiet rooms for calm momentum';
     }
   }, [remainingMs, status, modeId]);
 

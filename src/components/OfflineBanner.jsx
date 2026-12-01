@@ -1,4 +1,4 @@
-/** OfflineBanner — honest network state, without blocking anything. */
+/** OfflineBanner, honest network state, without blocking anything. */
 
 import { useEffect, useState } from 'react';
 import { WifiOff } from 'lucide-react';
@@ -27,7 +27,7 @@ export default function OfflineBanner() {
       className="fixed inset-x-0 top-0 z-[57] flex items-center justify-center gap-2 bg-accent2/95 px-4 py-1.5 text-[0.72rem] font-medium text-[rgb(var(--c-canvas))]"
     >
       <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
-      Offline — your timer keeps running; presence reconnects on its own.
+      Offline. Your timer keeps running and presence reconnects on its own.
     </div>
   );
 }

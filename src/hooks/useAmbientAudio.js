@@ -1,5 +1,5 @@
 /**
- * useAmbientAudio — four procedurally synthesised ambience channels.
+ * useAmbientAudio, four procedurally synthesised ambience channels.
  *
  * Audio is *lazily* created: nothing is instantiated until the user touches a
  * slider or the master toggle, which satisfies every browser autoplay policy.
@@ -21,30 +21,49 @@ export const AMBIENT_CHANNELS = [
   {
     id: 'brown',
     name: 'Brown Noise',
-    description: 'Low-passed, warm, grounding',
+    description: 'Warm low hum, easy to disappear into',
     icon: 'waves',
   },
   {
     id: 'rain',
     name: 'Soft Rain',
-    description: 'Band-passed pink noise, gently breathing',
+    description: 'Pink noise, filtered and slowly breathing',
     icon: 'cloud-rain',
   },
   {
     id: 'cafe',
     name: 'Café Hum',
-    description: 'Distant room murmur and rumble',
+    description: 'Distant murmur, cups and low talk',
     icon: 'coffee',
+  },
+  {
+    id: 'fire',
+    name: 'Fireplace',
+    description: 'Low embers and an occasional crackle',
+    icon: 'fire',
+  },
+  {
+    id: 'wind',
+    name: 'Night Wind',
+    description: 'Slow gusts against a night window',
+    icon: 'wind',
   },
   {
     id: 'binaural',
     name: 'Binaural Focus',
-    description: '200 Hz left / 240 Hz right · 40 Hz gamma',
+    description: '200 Hz left, 240 Hz right, 40 Hz beat',
     icon: 'headphones',
   },
 ];
 
-export const DEFAULT_VOLUMES = Object.freeze({ brown: 32, rain: 0, cafe: 0, binaural: 0 });
+export const DEFAULT_VOLUMES = Object.freeze({
+  brown: 32,
+  rain: 0,
+  cafe: 0,
+  fire: 0,
+  wind: 0,
+  binaural: 0,
+});
 
 const CHANNEL_IDS = AMBIENT_CHANNELS.map((channel) => channel.id);
 

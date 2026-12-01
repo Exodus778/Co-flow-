@@ -1,4 +1,4 @@
-"""security.py — adversarial checks against the shipped build.
+"""security.py, adversarial checks against the shipped build.
 
 Everything here attacks the app the way a browser would: hostile URL parameters,
 forged invite codes, script injection through the fields a user actually types in,
@@ -219,7 +219,7 @@ async def main():
         check("no dangerous rendering sinks in src/", all(v == 0 for v in sinks.values()), json.dumps(sinks))
 
         # -------------------------------------------- 9. invite code is single-use-ish
-        # (rotation must invalidate the previous code — asserted in core.py; here we
+        # (rotation must invalidate the previous code, asserted in core.py; here we
         #  only assert the URL is scrubbed of the code once you are inside.)
         ctx, page, errors = await ctx_page(browser)
         await page.goto(BASE, wait_until="load")

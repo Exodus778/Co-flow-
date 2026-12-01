@@ -1,11 +1,11 @@
 /**
- * useTheme — CSS-variable theme engine with a GSAP colour tween.
+ * useTheme, CSS-variable theme engine with a GSAP colour tween.
  *
  * The palettes live in index.css as `R G B` triples. On switch we read the
  * current computed tokens, flip the `data-theme` attribute, then interpolate the
  * old values into the new ones on <html>'s inline custom properties. Every
  * descendant re-paints from those variables, so the entire UI transitions at
- * once — no per-element tween bookkeeping and no flash of unstyled colour.
+ * once, no per-element tween bookkeeping and no flash of unstyled colour.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';

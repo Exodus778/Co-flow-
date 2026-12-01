@@ -1,4 +1,4 @@
-/** time.js — small, dependency-free time helpers. */
+/** time.js, small, dependency-free time helpers. */
 
 /** Local (not UTC) day key, e.g. "2026-11-29". Used for daily streaks. */
 export function todayKey(date = new Date()) {

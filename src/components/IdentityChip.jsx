@@ -1,5 +1,5 @@
 /**
- * IdentityChip — your display name, editable inline.
+ * IdentityChip, your display name, editable inline.
  *
  * The name is cosmetic (no accounts), so it lives in localStorage and is
  * re-broadcast through presence whenever it changes. Input is sanitised and
@@ -77,7 +77,7 @@ export default function IdentityChip({ name, onRename }) {
         setEditing(true);
       }}
       className="pill h-11 gap-1.5 pr-2.5 transition-colors duration-200 hover:border-accent/40 hover:text-ink sm:h-9"
-      aria-label={`You: ${name} — change your display name`}
+      aria-label={`You: ${name}. Change your display name`}
       title="Change how you appear in the room"
     >
       <Pencil className="h-3 w-3" aria-hidden="true" />

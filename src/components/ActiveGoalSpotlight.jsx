@@ -1,5 +1,5 @@
 /**
- * ActiveGoalSpotlight — the single thing the user is doing right now.
+ * ActiveGoalSpotlight, the single thing the user is doing right now.
  *
  * Completing from here plays the same celebration as the queue, then increments
  * the streak. The streak number itself gets its own GSAP pop whenever it grows.
@@ -8,7 +8,8 @@
 import { useRef } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
-import { Check, Flame, Sparkles, X } from 'lucide-react';
+import { Check, X } from 'lucide-react';
+import { FocusGlyph, StreakGlyph } from './icons/index.jsx';
 
 gsap.registerPlugin(useGSAP);
 
@@ -65,7 +66,7 @@ export default function ActiveGoalSpotlight({
   return (
     <section
       ref={scopeRef}
-      className="card relative overflow-hidden p-5 theme-tween sm:p-6"
+      className="card relative overflow-hidden p-5 theme-tween sm:p-7"
       aria-label="Active focus goal"
     >
       <div
@@ -78,10 +79,10 @@ export default function ActiveGoalSpotlight({
         className="pointer-events-none absolute -left-16 bottom-[-4rem] h-40 w-40 rounded-full bg-accent/10 blur-3xl"
       />
 
-      <div className="relative flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+      <div className="relative flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-3.5 w-3.5 text-accent2" strokeWidth={2.2} aria-hidden="true" />
+            <FocusGlyph className="h-3.5 w-3.5 text-accent2" />
             <span className="label-caps">Current focus</span>
           </div>
 
@@ -91,8 +92,8 @@ export default function ActiveGoalSpotlight({
             </p>
           ) : (
             <p className="mt-2 max-w-[26rem] text-[0.86rem] leading-relaxed text-muted">
-              Nothing pinned yet. Add a micro-goal, then tap its target icon to make it
-              your active focus.
+              No focus pinned. Add a micro goal below, then tap the target beside it to keep it
+              here while you work.
             </p>
           )}
         </div>
@@ -103,7 +104,7 @@ export default function ActiveGoalSpotlight({
             className="grid h-10 w-10 place-items-center rounded-xl border border-accent2/40 bg-accent2/10 text-accent2"
             aria-hidden="true"
           >
-            <Flame className="h-[1.1rem] w-[1.1rem]" strokeWidth={2.2} />
+            <StreakGlyph className="h-[1.15rem] w-[1.15rem]" />
           </span>
           <div ref={streakRef} className="origin-center">
             <p className="text-xl font-semibold leading-none tabular-nums text-ink">{streakCount}</p>

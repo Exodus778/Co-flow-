@@ -59,7 +59,7 @@
   --c-line: 39 39 42; /* #27272A */
   --c-ink: 250 250 250; /* #FAFAFA */
   --c-muted: 161 161 170; /* #A1A1AA */
-  --c-accent: 92 95 238; /* #5C5FEE — AA-clean on white (4.85:1) */
+  --c-accent: 92 95 238; /* #5C5FEE, AA clean on white (4.85:1) */
   --c-accent2: 245 158 11; /* #F59E0B */
   --c-on-accent: 255 255 255;
   --grid-line: 255 255 255 / 0.035;

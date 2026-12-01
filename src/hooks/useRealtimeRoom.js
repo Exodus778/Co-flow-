@@ -1,5 +1,5 @@
 /**
- * useRealtimeRoom — shared presence, live sprints and room-synced clocks.
+ * useRealtimeRoom, shared presence, live sprints and room-synced clocks.
  *
  * Everything here is defensive about the wire: remote payloads are treated as
  * hostile input and passed through the same sanitisers as local ones, lists are
@@ -64,7 +64,7 @@ function normalizePeer(meta, key, selfId) {
 function collectPeers(presenceState, selfId) {
   const peers = [];
   // One peer per presence key. During a re-track Supabase can briefly hold both
-  // the previous and the new metadata for a key — keep the newest entry only,
+  // the previous and the new metadata for a key, keep the newest entry only,
   // which also guarantees unique React keys.
   Object.entries(presenceState || {}).forEach(([key, metas]) => {
     if (!Array.isArray(metas) || metas.length === 0) return;
@@ -237,7 +237,7 @@ export function useRealtimeRoom({ client = null, roomId, topic, identity }) {
     peers,
     remotePeers,
     liveSprints,
-    /** The sprint that finishes first — what the banner offers to join. */
+    /** The sprint that finishes first, what the banner offers to join. */
     joinableSprint: liveSprints[0] ?? null,
     lastEvent,
     announceCheckoff,

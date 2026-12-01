@@ -1,4 +1,4 @@
-"""production.py — does the built artefact behave like a deployed app?
+"""production.py, does the built artefact behave like a deployed app?
 
 Covers what only shows up once the app is served: response headers and cache
 policy, build-stamp consistency across four independent sources, SPA fallback and
@@ -108,6 +108,31 @@ async def main():
         "the entry bundle actually contains the app",
         b"Open settings" in asset_body and len(asset_body) > 200_000,
         f"{len(asset_body)} bytes",
+    )
+
+    # House style: no em dash, no en dash, anywhere in the shipped copy.
+    bare = asset_body
+    try:
+        import gzip as _gzip
+        import zlib as _zlib
+        if asset_headers.get("Content-Encoding", "").lower() == "gzip":
+            bare = _gzip.decompress(asset_body)
+        elif asset_headers.get("Content-Encoding", "").lower() == "br":
+            bare = _zlib.decompress(asset_body, 16 + _zlib.MAX_WBITS)
+    except Exception:
+        bare = asset_body
+    text = bare.decode("utf-8", "replace")
+    dash_hits = text.count("\u2014") + text.count("\u2013")
+    sample = ""
+    if dash_hits:
+        index = min(
+            [i for i in (text.find("\u2014"), text.find("\u2013")) if i >= 0]
+        )
+        sample = text[max(0, index - 60): index + 40]
+    check(
+        "no em dash or en dash survives in the shipped bundle",
+        dash_hits == 0,
+        f"{dash_hits} found {sample!r}",
     )
 
     encoding = asset_headers.get("Content-Encoding", "identity")

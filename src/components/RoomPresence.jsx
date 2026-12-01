@@ -1,5 +1,5 @@
 /**
- * RoomPresence — the "someone else is working too" bar.
+ * RoomPresence, the "someone else is working too" bar.
  *
  * Renders real Supabase presence peers when the room is live, or the local
  * simulated cast as a fallback. Remote data has already been sanitised and
@@ -56,7 +56,7 @@ export default function RoomPresence({ peers, pulse, onInvite }) {
         <div>
           <p className="text-[0.8rem] font-medium text-ink">Nobody else here yet</p>
           <p className="mx-auto mt-1 max-w-[21rem] text-[0.72rem] leading-relaxed text-muted">
-            Send an invite — quiet company is what makes a block stick.
+            Send an invite. Company is what makes a block stick.
           </p>
         </div>
         <button
@@ -88,7 +88,7 @@ export default function RoomPresence({ peers, pulse, onInvite }) {
                 ? 'border-accent/45 bg-accent/[0.08]'
                 : 'border-line/70 bg-elevated/50'
             }`}
-            title={`${peer.name} — ${meta.label}`}
+            title={`${peer.name}, ${meta.label}`}
           >
             <Avatar
               id={peer.id}

@@ -1,7 +1,7 @@
 {
-  "name": "CoFlow — Focus rooms for calm momentum",
+  "name": "CoFlow: quiet rooms for calm momentum",
   "short_name": "CoFlow",
-  "description": "A body-doubling focus room: pomodoro sprints, procedural ambient audio and quiet company while you work.",
+  "description": "A calm body doubling focus room: pomodoro sprints, procedural ambient audio and quiet company while you work.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

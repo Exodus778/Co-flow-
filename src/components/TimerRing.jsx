@@ -1,5 +1,5 @@
 /**
- * TimerRing — the hero SVG progress ring.
+ * TimerRing, the hero SVG progress ring.
  *
  * The ring is driven by GSAP's `quickTo`, which is purpose-built for exactly this
  * pattern: a value that updates a few times per second but must animate smoothly

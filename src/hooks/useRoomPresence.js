@@ -1,7 +1,7 @@
 /**
- * useRoomPresence — simulated body-doubling presence.
+ * useRoomPresence, simulated body-doubling presence.
  *
- * Peers are entirely fictional and local. Every 8–15 seconds one peer quietly
+ * Peers are entirely fictional and local. Every 8 to 15 seconds one peer quietly
  * changes task or steps away for a break, which is enough to make the room feel
  * inhabited without ever pulling focus.
  */
@@ -32,7 +32,7 @@ export function useRoomPresence(roomId) {
     setPulse({ id: null, at: 0 });
   }, [roomId]);
 
-  /* Recursive, randomised scheduler — no drift, no overlapping timers. */
+  /* Recursive, randomised scheduler, no drift, no overlapping timers. */
   useEffect(() => {
     let cancelled = false;
     let timer = null;

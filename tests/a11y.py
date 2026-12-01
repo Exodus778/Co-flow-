@@ -1,4 +1,4 @@
-"""a11y.py — axe-core against the real build, plus the keyboard path.
+"""a11y.py, axe-core against the real build, plus the keyboard path.
 
 axe is injected from node_modules (no network, no CDN). We run it on the states a
 person actually meets: first run, the room in each of the three themes, the

@@ -1,5 +1,5 @@
 /**
- * illustrations — the empty-state drawings.
+ * illustrations, the empty-state drawings.
  *
  * Same vocabulary as the icon layer: one stroke weight, dashed means "waiting
  * for you", solid means "done". They read as diagrams, not pictures, so they

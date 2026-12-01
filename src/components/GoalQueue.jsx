@@ -1,5 +1,5 @@
 /**
- * GoalQueue — the micro-goal queue with a single pinned "active" focus.
+ * GoalQueue, the micro-goal queue with a single pinned "active" focus.
  *
  * All text is sanitised (see lib/sanitize.js) and rendered as JSX text nodes.
  * Checking a goal off runs a short GSAP celebration *before* the state mutation,
@@ -125,7 +125,7 @@ export default function GoalQueue({ queue }) {
   return (
     <section
       ref={scopeRef}
-      className="card flex flex-col p-5 theme-tween sm:p-6"
+      className="card flex flex-col p-5 theme-tween sm:p-7"
       aria-label="Micro-goal queue"
     >
       <div className="flex items-start justify-between gap-3">
@@ -156,7 +156,7 @@ export default function GoalQueue({ queue }) {
               autoComplete="off"
               spellCheck="true"
               placeholder="Next small win…"
-              aria-label="New micro-goal"
+              aria-label="New micro goal"
               aria-invalid={error ? 'true' : 'false'}
               aria-describedby="goal-input-help"
               className="h-11 w-full rounded-full border border-line/80 bg-elevated/50 pl-4 pr-14 text-[0.85rem] text-ink placeholder:text-muted/70 transition-colors duration-200 focus:border-accent/60 focus:outline-none theme-tween"
@@ -168,7 +168,7 @@ export default function GoalQueue({ queue }) {
           <button
             type="submit"
             className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent text-onaccent transition-transform duration-200 hover:brightness-110 active:scale-95"
-            aria-label="Add micro-goal"
+            aria-label="Add micro goal"
           >
             <Plus className="h-5 w-5" strokeWidth={2.6} aria-hidden="true" />
           </button>
@@ -269,7 +269,7 @@ export default function GoalQueue({ queue }) {
           <GoalsIllustration />
           <p className="text-[0.8rem] font-medium text-ink">Queue is clear.</p>
           <p className="mx-auto max-w-[16rem] text-[0.72rem] leading-relaxed text-muted">
-            Add one small, finishable thing. Ten focused minutes beats a perfect plan.
+            Add one small, finishable thing. Ten focused minutes beat a perfect plan.
           </p>
         </div>
       ) : null}

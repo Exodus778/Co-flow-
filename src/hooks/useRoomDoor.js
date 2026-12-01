@@ -1,5 +1,5 @@
 /**
- * useRoomDoor — invite-only rooms without a database.
+ * useRoomDoor, invite-only rooms without a database.
  *
  * Two halves of one knock-knock protocol:
  *
@@ -17,7 +17,7 @@
  *
  * Boundaries, stated plainly: expiry, integrity and rotation are enforced here.
  * Single-use links are not (that needs a database), and neither is kicking
- * someone who already received a secret — rotation is the answer to both.
+ * someone who already received a secret, rotation is the answer to both.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -449,7 +449,7 @@ export function useInviteGuest({ client, code, guestId, guestName, enabled = fal
 
   /**
    * The knock goes to the *host's* door, so the guest needs a joined channel on
-   * that topic — sending on your own mailbox is a private conversation.
+   * that topic, sending on your own mailbox is a private conversation.
    */
   const doorChannelFor = useCallback(async (hostId) => {
     if (doorRef.current.channel && doorRef.current.hostId === hostId) return doorRef.current.channel;

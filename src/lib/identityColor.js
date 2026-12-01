@@ -1,5 +1,5 @@
 /**
- * identityColor — deterministic colours for identity pucks.
+ * identityColor, deterministic colours for identity pucks.
  *
  * A peer's hue comes from a hash of their id, so the same person keeps the same
  * colour across sessions, rooms and devices without a profile, a photo or a

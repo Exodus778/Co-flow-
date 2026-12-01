@@ -1,5 +1,5 @@
 /**
- * SprintSyncBanner — "someone in this room just started a sprint, want to join?"
+ * SprintSyncBanner, "someone in this room just started a sprint, want to join?"
  *
  * Joining adopts their mode and their absolute end timestamp, so both clocks
  * finish at the same second. This is the actual body-doubling moment.

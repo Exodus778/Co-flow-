@@ -1,5 +1,5 @@
 /**
- * Onboarding — three steps, shown once.
+ * Onboarding, three steps, shown once.
  *
  * Name → room → length, defaulted so "Continue" always works, skippable at any
  * point, and re-openable later from the identity chip. The point is that nobody
@@ -99,7 +99,7 @@ export default function Onboarding({ open, initialName, initialRoomId, initialMi
           </button>
         </div>
 
-        <div className="card overflow-hidden p-5 sm:p-6">
+        <div className="card overflow-hidden p-5 sm:p-7">
           <div className="flex gap-1.5" aria-hidden="true">
             {Array.from({ length: STEP_COUNT }, (_, index) => (
               <span
@@ -148,7 +148,7 @@ export default function Onboarding({ open, initialName, initialRoomId, initialMi
                 Pick a room
               </h1>
               <p data-step-body className="mt-1.5 text-[0.84rem] leading-relaxed text-muted">
-                You can switch any time — your sprint carries over.
+                You can switch any time. Your sprint carries over.
               </p>
               <div className="mt-3.5 grid gap-2">
                 {ROOMS.map((room) => {
@@ -232,7 +232,7 @@ export default function Onboarding({ open, initialName, initialRoomId, initialMi
           ) : null}
 
           <p className="mt-4 text-center text-[0.68rem] leading-relaxed text-muted">
-            Everything here can be changed later in Settings — the gear in the header.
+            Everything here can be changed later in Settings, the gear in the header.
           </p>
 
           <div className="mt-3 flex items-center gap-2">

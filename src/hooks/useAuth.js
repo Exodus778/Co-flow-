@@ -1,8 +1,8 @@
 /**
- * useAuth — optional accounts on top of the same lazy Supabase client.
+ * useAuth, optional accounts on top of the same lazy Supabase client.
  *
  * CoFlow works without an account: rooms, invites, guests and every local
- * preference are untouched by this hook. What an account buys is *identity* —
+ * preference are untouched by this hook. What an account buys is *identity* , 
  * the display name and colour you already chose follow you to another browser.
  *
  * There is no database and no row per user. The only server-side state is the
@@ -14,7 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isRealtimeConfigured, loadSupabaseClient } from '../lib/realtime.js';
 
 export const AUTH_STATUS = Object.freeze({
-  disabled: 'disabled', // no Supabase configured — accounts simply don't exist
+  disabled: 'disabled', // no Supabase configured, so accounts simply do not exist
   loading: 'loading',
   anonymous: 'anonymous',
   signedIn: 'signed-in',
@@ -27,7 +27,7 @@ function friendlyError(error) {
   const message = String(error?.message ?? '').toLowerCase();
   if (!message) return 'Something went wrong. Try again in a moment.';
   if (message.includes('invalid login credentials')) return 'That email and password don’t match an account.';
-  if (message.includes('email not confirmed')) return 'Check your inbox — that account still needs its confirmation link.';
+  if (message.includes('email not confirmed')) return 'Check your inbox. That account still needs its confirmation link.';
   if (message.includes('user already registered')) return 'That email already has an account. Sign in instead.';
   if (message.includes('password should be at least')) return `Passwords need at least ${MIN_PASSWORD_LENGTH} characters.`;
   if (message.includes('unable to validate email') || message.includes('invalid email')) return 'That doesn’t look like an email address.';
@@ -39,7 +39,7 @@ function friendlyError(error) {
 
 /**
  * A deliberately small strength signal: length carries most of the weight,
- * character variety adds a little. No dictionary, no third-party script — it is
+ * character variety adds a little. No dictionary, no third-party script, it is
  * a hint, not a gate (the gate is MIN_PASSWORD_LENGTH).
  */
 export function passwordStrength(password) {

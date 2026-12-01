@@ -1,5 +1,5 @@
 /**
- * rooms.js — the simulated focus rooms and their inhabitants.
+ * rooms.js, the simulated focus rooms and their inhabitants.
  *
  * Peers are fictional and entirely client-side; nothing leaves the browser.
  * Each room carries a task pool used to generate believable status changes.

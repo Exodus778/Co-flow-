@@ -1,5 +1,5 @@
 /**
- * useSupabaseClient — one lazy client for the whole app.
+ * useSupabaseClient, one lazy client for the whole app.
  *
  * The client is loaded once, off the critical path, and shared by the room
  * channel and the door channels. If realtime isn't configured (or the dynamic

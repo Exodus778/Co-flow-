@@ -208,7 +208,7 @@ async def main():
         await page.wait_for_timeout(1600)
         surface = await open_auth(page)
         await surface.locator("input[type=email]").fill("ada@example.com")
-        await surface.get_by_role("button", name="Email me a sign-in link instead").click()
+        await surface.get_by_role("button", name="Email me a sign in link instead").click()
         await page.wait_for_timeout(2500)
         check(
             "the magic-link path confirms the email was sent",

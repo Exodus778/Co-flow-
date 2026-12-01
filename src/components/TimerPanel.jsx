@@ -1,5 +1,5 @@
 /**
- * TimerPanel — hero sprint card: mode switch, ring, digits and transport.
+ * TimerPanel, hero sprint card: mode switch, ring, digits and transport.
  *
  * Purely presentational: all timing logic lives in `usePomodoro`, so this
  * component re-renders cheaply and can never desynchronise the clock.
@@ -13,7 +13,7 @@ import { formatDuration } from '../lib/time.js';
 
 const STATUS_COPY = {
   [STATUS.idle]: 'Ready when you are',
-  [STATUS.running]: 'In flow — stay with it',
+  [STATUS.running]: 'In flow, stay with it',
   [STATUS.paused]: 'Paused · take your time',
   [STATUS.complete]: 'Sprint complete · nice work',
 };
@@ -69,7 +69,7 @@ export default function TimerPanel({ timer }) {
   return (
     <section
       id="timer-panel"
-      className="card relative overflow-hidden p-5 theme-tween sm:p-7"
+      className="card relative overflow-hidden p-5 theme-tween sm:p-8"
       aria-label="Focus timer"
     >
       <p className="sr-only" aria-live="polite" aria-atomic="true">

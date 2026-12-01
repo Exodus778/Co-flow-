@@ -1,5 +1,5 @@
 /**
- * themes.js — the curated palette registry.
+ * themes.js, the curated palette registry.
  *
  * Colours live in CSS (see index.css); this file only carries the metadata the
  * UI needs: labels, swatches for the switcher and the browser chrome colour.

@@ -1,5 +1,5 @@
 /**
- * prefs.js — the shape, defaults and validator for user preferences.
+ * prefs.js, the shape, defaults and validator for user preferences.
  *
  * Everything here is a *default*: a preference never overrides something you
  * are actively adjusting in the room (the theme switcher, the volume sliders).
@@ -20,9 +20,11 @@ export const DEFAULT_PREFS = Object.freeze({
   chimeSession: true,
   /** Two-note blip when a micro-goal is checked off. */
   chimeGoal: true,
+  /** Quiet cues for starting, pausing, knocking and someone arriving. */
+  chimeInterface: true,
   /**
-   * 'auto'  — a break is a fifth of the focus block, clamped to 3–15 min.
-   * 'fixed' — you pick the break length and it never moves underneath you.
+   * 'auto' , a break is a fifth of the focus block, clamped to 3 to 15 min.
+   * 'fixed', you pick the break length and it never moves underneath you.
    */
   breakRule: 'auto',
   /** Roll straight into the break when a focus block ends. */
@@ -53,6 +55,7 @@ export function validatePrefs(value) {
   return {
     chimeSession: bool('chimeSession'),
     chimeGoal: bool('chimeGoal'),
+    chimeInterface: bool('chimeInterface'),
     breakRule: BREAK_RULES.includes(value.breakRule) ? value.breakRule : DEFAULT_PREFS.breakRule,
     autoStartBreaks: bool('autoStartBreaks'),
     reduceMotion: bool('reduceMotion'),
@@ -61,7 +64,7 @@ export function validatePrefs(value) {
 
 /** Locked-down defaults for one section, for "Reset" buttons. */
 export const PREF_SECTIONS = Object.freeze({
-  sound: ['chimeSession', 'chimeGoal'],
+  sound: ['chimeSession', 'chimeGoal', 'chimeInterface'],
   sprint: ['breakRule', 'autoStartBreaks'],
   appearance: ['reduceMotion'],
 });

@@ -1,5 +1,5 @@
 /**
- * useGoals — the micro-goal queue, single active focus and daily streak.
+ * useGoals, the micro-goal queue, single active focus and daily streak.
  *
  * Every mutation is pure-ish and happens inside a functional state updater.
  * Persistence is validated on read (see `validateGoalState`) so a tampered or
@@ -120,7 +120,7 @@ export function useGoals() {
     playChime('goal');
   }, []);
 
-  /** Undo a check-off (does not roll the streak back — it is a momentum counter). */
+  /** Undo a check-off (does not roll the streak back, it is a momentum counter). */
   const reopenGoal = useCallback((id) => {
     if (!isSafeId(id)) return;
     setState((prev) => ({

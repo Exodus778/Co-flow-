@@ -1,4 +1,4 @@
-/** id.js — collision-resistant, non-guessable local identifiers. */
+/** id.js, collision-resistant, non-guessable local identifiers. */
 
 /** @returns {string} a UUID (or a safe fallback on insecure contexts). */
 export function createId() {

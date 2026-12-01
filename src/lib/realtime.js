@@ -1,5 +1,5 @@
 /**
- * realtime.js — the Supabase transport for shared focus rooms.
+ * realtime.js, the Supabase transport for shared focus rooms.
  *
  * Design notes
  * ------------
@@ -9,7 +9,7 @@
  *   from VITE_SUPABASE_ANON_KEY. A service_role key must never live here.
  * • The whole layer is optional. If the env vars are absent (or the network is
  *   blocked) `isRealtimeConfigured` is false and the UI silently falls back to
- *   the local simulated room — the app never depends on the network to function.
+ *   the local simulated room, the app never depends on the network to function.
  */
 
 import { createId } from './id.js';
@@ -28,7 +28,7 @@ let clientPromise = null;
  * Lazily load and instantiate the client.
  *
  * `@supabase/supabase-js` is dynamically imported so it stays out of the initial
- * bundle — the room renders instantly and presence attaches a moment later.
+ * bundle, the room renders instantly and presence attaches a moment later.
  * @returns {Promise<import('@supabase/supabase-js').SupabaseClient | null>}
  */
 export function loadSupabaseClient() {
@@ -64,7 +64,7 @@ export function loadSupabaseClient() {
 
 /**
  * One channel per room. Public rooms use a readable topic; an invited room
- * appends a 96-bit secret, which makes the topic itself the capability — only
+ * appends a 96-bit secret, which makes the topic itself the capability, only
  * people the host admitted can even subscribe to it.
  */
 export const roomTopic = (roomId, secret) =>
@@ -150,7 +150,7 @@ const SESSION_STORAGE_KEY = 'coflow.session.id';
 const SESSION_ID_PATTERN = /^[a-zA-Z0-9_-]{8,64}$/;
 
 /**
- * A per-tab identity. Two tabs therefore behave like two different people —
+ * A per-tab identity. Two tabs therefore behave like two different people , 
  * which is exactly what you want when demoing body-doubling side by side.
  */
 export function getSessionId() {
@@ -171,7 +171,7 @@ const validateName = (value) => {
   return clean ? clean : undefined;
 };
 
-/** Persisted (local) display name — cosmetic only, never verified. */
+/** Persisted (local) display name, cosmetic only, never verified. */
 export function loadDisplayName() {
   return readStorage(
     STORAGE_KEYS.identity,

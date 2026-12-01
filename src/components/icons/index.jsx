@@ -1,12 +1,12 @@
 /**
- * icons/index.jsx — CoFlow's custom glyph layer.
+ * icons/index.jsx, CoFlow's custom glyph layer.
  *
  * Everything here is drawn on the same grid as Lucide (24 × 24, 1.75 stroke,
  * round caps, `currentColor`) so the two sets are interchangeable on a row.
  * Lucide stays for utility actions; these carry meaning the generic set can't:
  * which room you're in, which channel is playing, what someone is doing.
  *
- * All glyphs are decorative — the accessible name always comes from adjacent
+ * All glyphs are decorative, the accessible name always comes from adjacent
  * text, so every `<svg>` is aria-hidden.
  */
 
@@ -102,6 +102,19 @@ const AUDIO_ART = {
       <path d="M20.4 9.8v4.4" />
     </>
   ),
+  fire: (
+    <>
+      <path d="M12 3.4c2.6 3 4.6 5 4.6 8.4a4.6 4.6 0 0 1-9.2 0c0-1.6.7-2.7 1.7-3.9" />
+      <path d="M12 12.2c1.1 1.3 1.9 2.1 1.9 3.4a1.9 1.9 0 0 1-3.8 0c0-1.3.8-2.1 1.9-3.4Z" />
+    </>
+  ),
+  wind: (
+    <>
+      <path d="M3.6 8.4h8.8a2.6 2.6 0 1 0-2.6-2.6" />
+      <path d="M3.6 12.6h12.2a2.8 2.8 0 1 1-2.8 2.8" />
+      <path d="M3.6 16.8h5.2" />
+    </>
+  ),
   rain: (
     <>
       <path d="M6.6 16.4h10.9a4 4 0 0 0 .3-8 6 6 0 0 0-11.5-1.2 4.8 4.8 0 0 0 .3 9.2Z" />
@@ -132,6 +145,35 @@ const AUDIO_ART = {
 export function AudioGlyph({ channelId, className = 'h-4 w-4' }) {
   const art = AUDIO_ART[channelId] ?? AUDIO_ART.brown;
   return <Svg className={className}>{art}</Svg>;
+}
+
+/* -------------------------------- focus ---------------------------------- */
+
+/**
+ * FocusGlyph, a target with one open arc. Used wherever the app says "current
+ * focus", so the label has a shape rather than an emotion.
+ */
+export function FocusGlyph({ className = 'h-4 w-4' }) {
+  return (
+    <Svg className={className}>
+      <circle cx="12" cy="12" r="7.6" />
+      <path d="M12 4.4v2.6M12 17v2.6M4.4 12h2.6M17 12h2.6" />
+      <circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none" />
+    </Svg>
+  );
+}
+
+/**
+ * StreakGlyph, a flame with an inner curl. Reads as "days in a row" at 14 px,
+ * which the generic flame does not.
+ */
+export function StreakGlyph({ className = 'h-4 w-4' }) {
+  return (
+    <Svg className={className}>
+      <path d="M12 3.2c3 3.4 5.4 5.7 5.4 9.3a5.4 5.4 0 0 1-10.8 0c0-2.1 1-3.6 2.3-5.1.5 1.5 1.3 2.2 2.3 2.4-.2-2.4.2-4.4.8-6.6Z" />
+      <path d="M12 13.1c1.2 1.4 2 2.2 2 3.5a2 2 0 0 1-4 0c0-1.3.8-2.1 2-3.5Z" />
+    </Svg>
+  );
 }
 
 /* ---------------------------------- state --------------------------------- */

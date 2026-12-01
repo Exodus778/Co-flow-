@@ -1,5 +1,5 @@
 /**
- * AuthScreen — the doorway, set like a printed page.
+ * AuthScreen, the doorway, set like a printed page.
  *
  * One centred column of type: a serif statement, a quiet rule, and fields that
  * are lines rather than boxes. Colour comes from the same tokens as the room, so
@@ -29,14 +29,14 @@ const MODES = {
     label: 'Create account',
     cta: 'Enter the room',
     head: ['One small thing.', 'One room.'],
-    sub: 'Tell us what to call you, then how to reach you. Neither is needed to sit down, but a name follows you between browsers.',
+    sub: 'A name to greet you by, an address to reach you on. You can sit down without either, but a name follows you from one browser to the next.',
   },
   signin: {
     id: 'signin',
     label: 'Sign in',
     cta: 'Take my seat',
     head: ['Welcome back.', 'Take your seat.'],
-    sub: 'Your name and colour are waiting. Everything else, the streak and the goals, still lives on this device.',
+    sub: 'Your name and your colour are waiting. Your streak and your goals stay on this device, exactly where you left them.',
   },
 };
 
@@ -115,7 +115,7 @@ export default function AuthScreen({
     setNotice('');
   }, [open, initialMode, displayName]);
 
-  /* Focus, scroll lock and Escape — the same contract as the rest of the app.
+  /* Focus, scroll lock and Escape, the same contract as the rest of the app.
    *
    * The element to return to is captured once per open, and the close handler is
    * read through a ref: the parent re-renders on every timer tick, and a fresh
@@ -327,12 +327,12 @@ export default function AuthScreen({
         </div>
 
         <div className="relative flex flex-1 flex-col items-center justify-center px-5 pb-3 pt-0 sm:px-8 sm:pb-4">
-          <div className="w-full max-w-[28rem] text-center">
+          <div className="w-full max-w-[27rem] text-center">
             <p
               data-auth-anim
               className="text-[0.6rem] font-bold uppercase tracking-[0.2em] text-muted"
             >
-              Beta, four rooms open
+              Beta, four rooms and six sounds
             </p>
 
             <h1
@@ -346,7 +346,7 @@ export default function AuthScreen({
 
             <p
               data-auth-anim
-              className="mx-auto mt-3.5 max-w-[34ch] text-[0.9rem] leading-[1.6] text-muted"
+              className="mx-auto mt-4 max-w-[32ch] text-[0.9rem] leading-[1.65] text-muted"
             >
               {copy.sub}
             </p>
@@ -391,8 +391,8 @@ export default function AuthScreen({
                 </button>
               </div>
             ) : (
-              <form onSubmit={submit} className="mt-7 text-left sm:mt-8" noValidate>
-                <div className="space-y-5 sm:space-y-6">
+              <form onSubmit={submit} className="mt-8 text-left sm:mt-9" noValidate>
+                <div className="space-y-5 sm:space-y-7">
                   {mode === 'signup' ? (
                     <LineField id="auth-name" label="What should we call you">
                       <input
@@ -523,14 +523,14 @@ export default function AuthScreen({
                   className="mt-4 flex h-11 w-full items-center justify-center gap-2 text-[0.84rem] font-bold text-ink underline decoration-line underline-offset-4 transition-colors hover:decoration-accent disabled:opacity-40"
                 >
                   <Mail className="h-4 w-4" aria-hidden="true" />
-                  Email me a sign-in link instead
+                  Email me a sign in link instead
                 </button>
 
-                <p className="mt-4 text-[0.72rem] leading-[1.6] text-muted">
+                <p className="mt-5 text-[0.72rem] leading-[1.65] text-muted">
                   We keep your email and your name. Nothing else leaves this browser.
                 </p>
 
-                <div className="mt-6 border-t border-line/70 pt-4 text-center">
+                <div className="mt-7 border-t border-line/70 pt-5 text-center">
                   <button
                     type="button"
                     onClick={onClose}

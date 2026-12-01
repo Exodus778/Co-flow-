@@ -1,9 +1,9 @@
 /**
- * sanitize.js — defensive input hygiene.
+ * sanitize.js, defensive input hygiene.
  *
  * React already escapes everything it renders, so this is *defence in depth*:
  * we normalise, strip markup and control characters, and hard-cap length before
- * anything is stored or displayed. Never use the output as HTML — always bind it
+ * anything is stored or displayed. Never use the output as HTML, always bind it
  * through JSX text nodes.
  */
 
@@ -42,12 +42,12 @@ export function sanitizeText(input, maxLength = GOAL_MAX_LENGTH) {
   return value;
 }
 
-/** Micro-goals: 1–80 visible characters after sanitation. */
+/** Micro-goals: 1 to 80 visible characters after sanitation. */
 export function sanitizeGoal(input) {
   return sanitizeText(input, GOAL_MAX_LENGTH);
 }
 
-/** Display names: 1–18 characters, letters/digits/space/underscore/dash/period. */
+/** Display names: 1 to 18 characters, letters/digits/space/underscore/dash/period. */
 export function sanitizeDisplayName(input) {
   const cleaned = sanitizeText(input, NAME_MAX_LENGTH).replace(/[^\p{L}\p{N} ._-]/gu, '');
   return cleaned.trim();

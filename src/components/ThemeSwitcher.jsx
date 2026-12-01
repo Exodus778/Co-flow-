@@ -1,5 +1,5 @@
 /**
- * ThemeSwitcher — the colour control, in two shapes.
+ * ThemeSwitcher, the colour control, in two shapes.
  *
  * `ThemeSwitcher` is the segmented row the header uses: every theme visible, one
  * click to change. `ThemeDropdown` is the collapsed version the account page
@@ -75,7 +75,7 @@ export default function ThemeSwitcher({ theme, onChange, label = 'Colour theme',
             data-theme-id={option.id}
             onClick={() => onChange(option.id)}
             aria-pressed={isActive}
-            title={`${option.name} — ${option.description}`}
+            title={`${option.name}, ${option.description}`}
             aria-label={compact ? option.name : undefined}
             className={`group flex h-10 items-center gap-2 rounded-full text-xs font-medium transition-colors duration-200 ${
               compact ? 'w-10 justify-center px-0 sm:h-9 sm:w-9' : 'px-2.5 sm:h-8'
@@ -170,7 +170,7 @@ export function ThemeDropdown({ theme, onChange, label = 'Colour theme' }) {
                 data-theme-id={option.id}
                 onClick={() => choose(option.id)}
                 aria-pressed={isActive}
-                title={`${option.name} — ${option.description}`}
+                title={`${option.name}, ${option.description}`}
                 className={`flex h-10 items-center gap-2 rounded-full px-3 text-xs font-medium transition-colors duration-200 ${
                   isActive ? 'bg-elevated text-ink' : 'text-muted hover:text-ink'
                 }`}

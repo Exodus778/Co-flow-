@@ -1,5 +1,5 @@
 /**
- * SessionSheet — session length, live sprints to follow, and the invite door.
+ * SessionSheet, session length, live sprints to follow, and the invite door.
  *
  * This is the one surface that changes the length of a sprint: the timer card
  * keeps its own design untouched, and every "choose a timer" decision lives
@@ -43,7 +43,7 @@ export default function SessionSheet({
   const [working, setWorking] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
-  /* Only ticks while the sheet is open — no background timers for closed UI. */
+  /* Only ticks while the sheet is open, no background timers for closed UI. */
   useEffect(() => {
     if (!open) return undefined;
     const interval = window.setInterval(() => setNow(Date.now()), 1000);
@@ -84,7 +84,7 @@ export default function SessionSheet({
     setWorking(true);
     const minted = await door.create({ minutes: modeMinutes, ttlMs: ttl });
     setWorking(false);
-    if (minted) onNotice?.({ title: 'Invite ready', body: 'Anyone with the link can knock — you let them in.' });
+    if (minted) onNotice?.({ title: 'Invite ready', body: 'Anyone with the link can knock, and you decide who comes in.' });
     else onNotice?.({ title: 'Could not create a link', body: 'Realtime is unavailable in this browser.' });
   };
 
@@ -105,7 +105,7 @@ export default function SessionSheet({
       onClose={onClose}
       id="session-sheet"
       title="Session"
-      subtitle={isPrivate ? 'Invite-only — nobody joins without your say so.' : 'Choose a length, follow someone, or open the door.'}
+      subtitle={isPrivate ? 'Invite only. Nobody joins without your say so.' : 'Choose a length, follow someone, or open the door.'}
       footer={
         <button
           type="button"
@@ -241,8 +241,8 @@ export default function SessionSheet({
         {!isPrivate ? (
           <>
             <p className="mt-2 text-[0.74rem] leading-relaxed text-muted">
-              A signed link with an expiry. Guests knock, you let them in — and nobody can edit the
-              length or the start time on the way.
+              A signed link with an expiry. Guests knock, you decide who comes in, and nobody can
+              edit the length or the start time on the way.
             </p>
 
             <div className="mt-3 flex items-center gap-2">

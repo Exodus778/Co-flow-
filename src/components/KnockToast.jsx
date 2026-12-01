@@ -1,5 +1,5 @@
 /**
- * KnockToast — the host's door bell.
+ * KnockToast, the host's door bell.
  *
  * Rendered as a fixed stack so a knock is never missed, even if the session
  * sheet is closed. Fully keyboard reachable, announced politely, and dismissible

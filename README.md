@@ -5,7 +5,7 @@ company while you work. No accounts, no tracking, nothing stored on a server.
 
 ```bash
 npm install
-npm run dev      # http://localhost:5173 — hot reload
+npm run dev      # http://localhost:5173, hot reload
 npm run lint     # eslint, zero warnings
 npm run build    # production build → dist/
 npm run publish  # build → static-site/ on one build stamp (this is the app)
@@ -32,7 +32,7 @@ something between the app and the browser is holding on to an old copy.
 build id (`COFLOW_BUILD_ID`), so `dist/`, `static-site/` and any single-file copy
 carry the same stamp and cannot silently drift into different versions.
 
-`npm run publish:file` optionally writes `preview.html` — the whole app with CSS
+`npm run publish:file` optionally writes `preview.html`, the whole app with CSS
 and JS inlined, no fetches at all, for opening from a `file://` URL where the
 origin is `null` and module scripts would otherwise be blocked by CORS. It is a
 generated artefact and is not kept in the tree.
@@ -41,37 +41,43 @@ generated artefact and is not kept in the tree.
 
 ## What's in it
 
-**Sprints** — 25 / 5 / 50 defaults, any length from 5 to 180 minutes. The clock is
+**Sprints**, 25 / 5 / 50 defaults, any length from 5 to 180 minutes. The clock is
 driven by an absolute `endsAt` timestamp, so throttled background tabs, sleeping
 laptops and dropped frames can't desynchronise it. A running sprint is persisted
 and resumes after a reload. A custom focus block scales the break to a fifth of
 it, so a 90-minute sprint is never followed by a five-minute "reset".
 
-**Ambient audio** — four channels synthesised live with the Web Audio API
-(brown noise, filtered rain, café murmur, 40 Hz binaural beat). No audio files,
-no network, unlocked on first gesture.
+**Ambient audio**, six channels synthesised live with the Web Audio API (brown
+noise, filtered rain, café murmur, a fireplace with randomly scheduled crackle,
+night wind with two slow LFOs, and a 40 Hz binaural beat). No audio files, no
+network, unlocked on first gesture.
 
-**Micro-goals** — one pinned focus at a time, a queue, a daily streak, and a log.
+**Cues**, seven short tones from the same oscillator bench: sprint end, goal
+checked, sprint start, pause, resume, a knock at the door, and someone joining.
+The palette follows the theme, so Midnight, Matcha and Paper each sound like
+themselves. Three separate switches in Settings decide which families speak.
+
+**Micro-goals**, one pinned focus at a time, a queue, a daily streak, and a log.
 80 characters, plain text, sanitised, stored locally.
 
-**Three themes** — Midnight, Matcha, Paper. Each is a set of CSS-variable triples,
+**Three themes**, Midnight, Matcha, Paper. Each is a set of CSS-variable triples,
 so switching is one attribute change plus a colour transition.
 
-**Shared rooms** — Supabase Realtime presence on a per-room topic. Presence
+**Shared rooms**, Supabase Realtime presence on a per-room topic. Presence
 carries `{ name, task, state, modeId, minutes, sprintEndsAt }`, all validated and
 clamped on arrival. Peers see each other's clocks and can follow any live sprint;
 a simulated cast of peers keeps the room feeling inhabited when nobody else is
 online.
 
-**Settings** — a gear in the header (or the `,` key) opens one sheet that decides
+**Settings**, a gear in the header (or the `,` key) opens one sheet that decides
 how CoFlow *starts*: display name, theme and a less-motion switch, the default
 focus length and what a break does, which cues make a sound, and what is stored
-versus shared. Changes save on interaction — there is no Save button to forget —
+versus shared. Changes save on interaction, there is no Save button to forget,
 and each section has its own Reset. It deliberately does **not** duplicate the
 theme switcher or the volume sliders, which stay where you reach for them
 mid-sprint: settings owns defaults, the room owns the moment.
 
-**Invite-only rooms** — see below.
+**Invite-only rooms**, see below.
 
 ---
 
@@ -91,7 +97,7 @@ payload = { v, r: roomId, rn: roomName, h: hostId, hn: hostName,
 * `hostId` is a 128-bit per-tab id embedded in the link, so the guest knows which
   door to knock on.
 * The host verifies **signature + current nonce + expiry** before showing a knock.
-  A guest cannot extend the expiry, change the length, or move the start time —
+  A guest cannot extend the expiry, change the length, or move the start time,
   all of it is inside the signature.
 * On approval the host sends the guest the **topic secret**, and the room moves to
   `coflow:room:<roomId>:<secret>` (96-bit). Holding the secret *is* membership, so
@@ -105,13 +111,13 @@ payload = { v, r: roomId, rn: roomName, h: hostId, hn: hostName,
 
 | Property | Enforced? |
 | --- | --- |
-| Link expiry | Yes — inside the signature, checked before the door opens |
-| Payload tampering (length, start time) | Yes — signature |
-| Stale links after rotation | Yes — nonce + re-keyed topic |
-| Kicking everyone at once | Yes — rotation |
-| Kicking one admitted guest | No — rotate instead; the guest already holds a secret |
-| Single-use links | No — needs a database |
-| A guest re-sharing the topic secret | No — but rotation cuts them off |
+| Link expiry | Yes, inside the signature, checked before the door opens |
+| Payload tampering (length, start time) | Yes, signature |
+| Stale links after rotation | Yes, nonce + re-keyed topic |
+| Kicking everyone at once | Yes, rotation |
+| Kicking one admitted guest | No, rotate instead; the guest already holds a secret |
+| Single-use links | No, needs a database |
+| A guest re-sharing the topic secret | No, but rotation cuts them off |
 
 Anonymous by construction: the publishable key ships in the bundle by design, the
 project has **no tables** (presence and broadcast only), and the only thing that
@@ -122,16 +128,16 @@ leaves the browser is `{ name }` on a check-off.
 ## Accounts (optional, identity only)
 
 CoFlow works exactly as before without an account: no wall, no prompt on first
-run, invite links unchanged. Signing in buys one thing — **your name and its
-colour follow you to another browser** — and nothing else. Goals, streak, theme,
+run, invite links unchanged. Signing in buys one thing, **your name and its
+colour follow you to another browser**, and nothing else. Goals, streak, theme,
 mixer levels and prefs stay on the device they were set on.
 
 What actually exists in the Supabase project: the auth record itself (email,
 hashed password, `display_name` in `user_metadata`) and **no tables**. No
 profiles, no sessions, no rows anyone could query later.
 
-* **Two ways in** — email + password, or a one-time magic link.
-* **The page itself** — one centred column, a serif statement, fields that are
+* **Two ways in**, email + password, or a one-time magic link.
+* **The page itself**, one centred column, a serif statement, fields that are
   lines rather than boxes. The theme control is a single swatch in the top left
   that opens the three palettes only when you press it, then folds away again; the
   guest link sits at the bottom, always.
@@ -143,7 +149,7 @@ profiles, no sessions, no rows anyone could query later.
 * **A generated name is fair game.** If your name is still the auto-made
   `Guest 4F2`, signing in replaces it with your account name. A name you typed
   yourself is never overwritten.
-* **Signing out** keeps your local identity — you go back to being a guest with
+* **Signing out** keeps your local identity, you go back to being a guest with
   the same name, not a stranger.
 * **Password handling** is Supabase's: hashed server-side, never seen by the app.
   The app applies the 8-character minimum and a strength hint, nothing cleverer.
@@ -158,14 +164,14 @@ profiles, no sessions, no rows anyone could query later.
 | Site URL / redirect URLs | your deployed origin | the magic link must come back to the app |
 | OAuth providers | off | not implemented, nothing to misconfigure |
 
-Turning confirm-email **off** is supported — the app checks for a session after
+Turning confirm-email **off** is supported, the app checks for a session after
 `signUp()` and skips the inbox state when one comes back. Nothing else changes.
 
 ### If you would rather not have accounts
 
 Delete `src/hooks/useAuth.js`, `src/components/AuthScreen.jsx` and the three
 call sites (`TopNav` account button, `SettingsSheet` account row, `App.jsx`
-`openAuth`) — the room never imported anything else from them.
+`openAuth`), the room never imported anything else from them.
 
 ---
 
@@ -205,7 +211,7 @@ src/
     identityColor.js         FNV-1a → hue, WCAG ink selection
     storage.js               namespaced, validated localStorage
     audioEngine.js chime.js  procedural sound
-  components/AuthScreen.jsx  the account surface — signup, signin, link sent, confirm
+  components/AuthScreen.jsx  the account surface, signup, signin, link sent, confirm
   data/rooms.js              four rooms, their cast and task pools
 public/                      icon set, manifest, OG card
 public/fonts/                Spectral + Karla, woff2, latin subset (84 KB)
@@ -213,7 +219,7 @@ public/fonts/                Spectral + Karla, woff2, latin subset (84 KB)
 
 ### Storage keys
 
-`coflow.v1:{theme, goals, mixer, room, identity, timer, onboarded, prefs}` — all
+`coflow.v1:{theme, goals, mixer, room, identity, timer, onboarded, prefs}`, all
 reads go through a validator, all writes are wrapped, and a malformed payload can
 never crash hydration.
 
@@ -222,7 +228,7 @@ written only when someone signs in. Clear it and you are simply a guest again.
 
 `prefs` is one object rather than five keys: one parse, one failure mode. Its
 validator coerces booleans, rejects unknown enums (a `breakRule` of
-`"the-floor-is-lava"` becomes `"auto"`) and drops prototype-polluting keys — the
+`"the-floor-is-lava"` becomes `"auto"`) and drops prototype-polluting keys, the
 suite asserts that a corrupt payload lands on defaults with no console noise.
 
 ---
@@ -244,15 +250,15 @@ to everything. Tailwind gets two families: `font-display` and `font-ui`.
 
 ## Design system notes
 
-* **Icons** — 24 × 24, 1.75 px stroke, round caps, `currentColor`. Lucide is used
+* **Icons**, 24 × 24, 1.75 px stroke, round caps, `currentColor`. Lucide is used
   for utility actions; the custom set carries meaning (which room, which channel,
   what someone is doing). Weight matches, so the two coexist invisibly.
-* **Avatars** — hue from an FNV-1a hash of the peer id; ink colour chosen by
+* **Avatars**, hue from an FNV-1a hash of the peer id; ink colour chosen by
   relative luminance so initials always clear AA. No photos, no uploads.
-* **Empty states** — dashed means "waiting for you", solid means "done".
-* **Motion** — GSAP for entrance stagger, sheet and toast motion, presence pulses;
+* **Empty states**, dashed means "waiting for you", solid means "done".
+* **Motion**, GSAP for entrance stagger, sheet and toast motion, presence pulses;
   every timeline is skipped under `prefers-reduced-motion: reduce`.
-* **Accessibility** — skip link, landmarks, focus-visible rings, a focus trap in
+* **Accessibility**, skip link, landmarks, focus-visible rings, a focus trap in
   the sheet, `aria-live` announcements only in the final five minutes, mixer
   sliders expose `aria-valuetext`, and every target is at least 44 px on touch.
 
@@ -261,15 +267,20 @@ to everything. Tailwind gets two families: `font-display` and `font-ui`.
 ## Verification
 
 `npm run verify` runs six browser suites against the built app (`tests/`, ~2½ minutes):
-core flows (15), settings (18), accounts (18), security/adversarial (15),
-production/serving (21) and accessibility via axe-core (9). The last full pass was
-**96/96** on build `20261201094704`; the detailed report with findings and residual
+core flows (15), settings (22), accounts (18), security/adversarial (15),
+production/serving (22) and accessibility via axe-core (9). The last full pass was
+**101/101** on build `20261201103414`; the detailed report with findings and residual
 risks is [`QA-REPORT.md`](./QA-REPORT.md).
+
+Two of those checks are house rules rather than features: the production suite
+decompresses the shipped bundle and fails on a single em dash or en dash, and the
+settings suite asserts that six ambience channels are listed, that the quiet cues
+switch persists, and that no stock flame or sparkle icon survives on the room.
 
 The accounts suite never creates a user: the failure paths (wrong password, bad
 input) run against the real project because they write nothing, and the success
 paths are produced by answering Supabase's endpoints locally. Axe reports **zero**
-violations — not even a minor one — on the account screen, the room in all three
+violations, not even a minor one, on the account screen, the room in all three
 themes, onboarding, the settings dialog and the session sheet.
 
 `tests/` needs the app running (`./serve.sh`) and Chromium at `$CHROME`; `COFLOW_URL`
@@ -320,7 +331,7 @@ third public visitor:
    can start a sprint that the other can follow from **Session → Follow**.
 6. Try **Rotate**: old links stop working, both of you stay in the room.
 
-7. Open **Settings** (gear, or `,`) and change the name — the other window sees it
+7. Open **Settings** (gear, or `,`) and change the name, the other window sees it
    in the presence list immediately. Turn on **Less motion** and the app stops
    animating; turn on **Start breaks automatically** and a finished focus block
    rolls into its break.

@@ -1,5 +1,5 @@
 /**
- * audioEngine.js — the procedural Web Audio layer.
+ * audioEngine.js, the procedural Web Audio layer.
  *
  * There are no audio files in this project. Every sound is synthesised:
  *   • noise beds are generated into AudioBuffers once and looped
@@ -113,6 +113,8 @@ const CHANNEL_TRIM = Object.freeze({
   rain: 0.5,
   cafe: 0.55,
   binaural: 0.8,
+  fire: 0.62,
+  wind: 0.5,
 });
 
 const EXP_CURVE = 1.5; // perceptual feel: quiet movements stay quiet
@@ -123,10 +125,11 @@ const volumeToGain = (channel, volume) =>
 /**
  * Build the full ambient graph.
  * @param {AudioContext} ctx
- * @param {Record<string, number>} volumes initial 0–100 values per channel
+ * @param {Record<string, number>} volumes initial 0 to 100 values per channel
  * @returns {{ master: GainNode, setVolume: Function, setMuted: Function, setMaster: Function, dispose: Function }}
  */
 export function createAmbientGraph(ctx, volumes = {}) {
+  let disposed = false; // set by dispose(), read by the ash-crackle scheduler
   const disposable = []; // nodes with .stop() (sources, LFOs)
   const disconnectors = []; // everything else
   const register = (node) => {
@@ -250,7 +253,107 @@ export function createAmbientGraph(ctx, volumes = {}) {
   register(cafeLFO);
   register(cafeLFODepth);
 
-  /* --------------------------- 4. Binaural 40Hz focus ------------------------ */
+  /* ------------------------------- 4. Fireplace ------------------------------ */
+  const fireGain = makeChannelGain('fire');
+
+  // Body: brown noise, low and warm, like a room with a stove in it.
+  const fireBody = createLoopingNoise(ctx, 'brown');
+  const fireLowpass = ctx.createBiquadFilter();
+  fireLowpass.type = 'lowpass';
+  fireLowpass.frequency.value = 240;
+  fireLowpass.Q.value = 0.6;
+  const fireBodyGain = ctx.createGain();
+  fireBodyGain.gain.value = 0.8;
+  fireBody.connect(fireLowpass).connect(fireBodyGain).connect(fireGain);
+  fireBody.start();
+  register(fireBody);
+  register(fireLowpass);
+  register(fireBodyGain);
+
+  // Crackle: short band-passed bursts at irregular intervals. Each one is its own
+  // source with a 40 to 90 ms envelope, so nothing loops and nothing repeats.
+  const crackleBuffer = createNoiseBuffer(ctx, 'white');
+  let fireTimer = null;
+  const scheduleCrackle = () => {
+    if (disposed) return;
+    const delay = 120 + Math.random() * 900;
+    fireTimer = window.setTimeout(() => {
+      if (disposed) return;
+      try {
+        const now = ctx.currentTime;
+        const burst = ctx.createBufferSource();
+        burst.buffer = crackleBuffer;
+        const band = ctx.createBiquadFilter();
+        band.type = 'bandpass';
+        band.frequency.value = 900 + Math.random() * 2600;
+        band.Q.value = 1.4 + Math.random() * 3;
+        const envelope = ctx.createGain();
+        const length = 0.04 + Math.random() * 0.05;
+        const peak = 0.05 + Math.random() * 0.16;
+        envelope.gain.setValueAtTime(0.0001, now);
+        envelope.gain.exponentialRampToValueAtTime(peak, now + 0.006);
+        envelope.gain.exponentialRampToValueAtTime(0.0001, now + length);
+        burst.connect(band).connect(envelope).connect(fireGain);
+        burst.start(now, Math.random() * 4);
+        burst.stop(now + length + 0.02);
+        burst.onended = () => {
+          try {
+            burst.disconnect();
+            band.disconnect();
+            envelope.disconnect();
+          } catch {
+            /* noop */
+          }
+        };
+      } catch {
+        /* context may be closing */
+      }
+      scheduleCrackle();
+    }, delay);
+  };
+  scheduleCrackle();
+
+  /* ------------------------------- 5. Night wind ----------------------------- */
+  const windGain = makeChannelGain('wind');
+
+  // Gusts: pink noise through a low-pass whose corner wanders, which reads as air
+  // moving past a window rather than as static.
+  const windSource = createLoopingNoise(ctx, 'pink');
+  const windLowpass = ctx.createBiquadFilter();
+  windLowpass.type = 'lowpass';
+  windLowpass.frequency.value = 520;
+  windLowpass.Q.value = 0.9;
+  const windSweepLFO = ctx.createOscillator();
+  windSweepLFO.type = 'sine';
+  windSweepLFO.frequency.value = 0.045;
+  const windSweepDepth = ctx.createGain();
+  windSweepDepth.gain.value = 260;
+  windSweepLFO.connect(windSweepDepth).connect(windLowpass.frequency);
+  windSweepLFO.start();
+  register(windSweepLFO);
+  register(windSweepDepth);
+
+  // Breathing: a second, slower LFO on amplitude. Two rates that never align
+  // exactly are what stop a loop from being audible.
+  const windBody = ctx.createGain();
+  windBody.gain.value = 0.72;
+  const windBreathLFO = ctx.createOscillator();
+  windBreathLFO.type = 'sine';
+  windBreathLFO.frequency.value = 0.07;
+  const windBreathDepth = ctx.createGain();
+  windBreathDepth.gain.value = 0.22;
+  windBreathLFO.connect(windBreathDepth).connect(windBody.gain);
+  windBreathLFO.start();
+  register(windBreathLFO);
+  register(windBreathDepth);
+
+  windSource.connect(windLowpass).connect(windBody).connect(windGain);
+  windSource.start();
+  register(windSource);
+  register(windLowpass);
+  register(windBody);
+
+  /* --------------------------- 6. Binaural 40Hz focus ------------------------ */
   const binauralGain = makeChannelGain('binaural');
 
   const merger = ctx.createChannelMerger(2);
@@ -327,13 +430,15 @@ export function createAmbientGraph(ctx, volumes = {}) {
     brown: brownGain,
     rain: rainGain,
     cafe: cafeGain,
+    fire: fireGain,
+    wind: windGain,
     binaural: binauralGain,
   };
 
   return {
     master,
 
-    /** @param {'brown'|'rain'|'cafe'|'binaural'} id @param {number} volume 0–100 */
+    /** @param {'brown'|'rain'|'cafe'|'fire'|'wind'|'binaural'} id @param {number} volume 0 to 100 */
     setVolume(id, volume) {
       const gain = channelGains[id];
       if (!gain) return;
@@ -351,9 +456,14 @@ export function createAmbientGraph(ctx, volumes = {}) {
     },
 
     dispose() {
+      disposed = true;
       if (cafeSweepTimer !== null) {
         window.clearTimeout(cafeSweepTimer);
         cafeSweepTimer = null;
+      }
+      if (fireTimer !== null) {
+        window.clearTimeout(fireTimer);
+        fireTimer = null;
       }
       disposable.forEach((node) => {
         try {

@@ -1,6 +1,7 @@
-/** TopNav — sticky glass header: brand mark, room state, streak, account, theme, settings. */
+/** TopNav, sticky glass header: brand mark, room state, streak, account, theme, settings. */
 
-import { Flame, Settings as SettingsIcon, UserRound } from 'lucide-react';
+import { Settings as SettingsIcon, UserRound } from 'lucide-react';
+import { StreakGlyph } from './icons/index.jsx';
 import ThemeSwitcher from './ThemeSwitcher.jsx';
 import Avatar from './Avatar.jsx';
 import { BrandMark, ShieldCheckMark } from './icons/index.jsx';
@@ -56,9 +57,9 @@ export default function TopNav({
         <div className="flex items-center gap-2 sm:gap-3">
           <span
             className="hidden items-center gap-1.5 rounded-full border border-line/80 bg-elevated/60 px-3 py-1.5 text-xs font-medium text-ink theme-tween sm:inline-flex"
-            title={`${streakCount} micro-goal${streakCount === 1 ? '' : 's'} completed today`}
+            title={`${streakCount} micro goal${streakCount === 1 ? '' : 's'} completed today`}
           >
-            <Flame className="h-3.5 w-3.5 text-accent2" strokeWidth={2.4} aria-hidden="true" />
+            <StreakGlyph className="h-3.5 w-3.5 text-accent2" />
             <span className="tabular-nums">{streakCount}</span>
             <span className="text-muted">today</span>
           </span>
@@ -69,7 +70,7 @@ export default function TopNav({
               aria-label={
                 signedIn ? `Account: ${auth.user?.email ?? 'signed in'}` : 'Sign in or create an account'
               }
-              title={signedIn ? 'Your account' : 'Sign in — optional'}
+              title={signedIn ? 'Your account' : 'Sign in, optional'}
               className="grid h-11 w-11 place-items-center rounded-full border border-line/80 bg-elevated/60 text-muted transition-colors hover:text-ink sm:flex sm:h-9 sm:w-auto sm:gap-2 sm:px-2.5"
             >
               {signedIn ? (

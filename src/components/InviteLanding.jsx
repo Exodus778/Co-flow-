@@ -1,5 +1,5 @@
 /**
- * InviteLanding — the guest's side of the door.
+ * InviteLanding, the guest's side of the door.
  *
  * Shown while an `?i=` invite is in the URL and nothing has been admitted yet.
  * The guest can read the room, the length and the start time, but never sees
@@ -45,7 +45,7 @@ export default function InviteLanding({ parsed, state, onRequest, onDismiss, dis
           <span className="text-[1.05rem] font-semibold tracking-tight text-ink">CoFlow</span>
         </div>
 
-        <div className="card p-5 sm:p-6">
+        <div className="card p-5 sm:p-7">
           {!payload ? (
             <>
               <p className="flex items-center gap-2 text-[0.7rem] font-semibold uppercase tracking-[0.14em] text-accent2">
@@ -111,7 +111,7 @@ export default function InviteLanding({ parsed, state, onRequest, onDismiss, dis
                 <Avatar id={payload.h} name={payload.hn || 'Host'} size="md" />
                 <p className="text-[0.74rem] leading-relaxed text-muted">
                   You&rsquo;ll go in as{' '}
-                  <span className="font-medium text-ink">{displayName}</span> — no account, nothing
+                  <span className="font-medium text-ink">{displayName}</span>. No account, nothing
                   stored.
                 </p>
               </div>
@@ -140,7 +140,7 @@ export default function InviteLanding({ parsed, state, onRequest, onDismiss, dis
                 className="mt-3 flex h-10 w-full items-center justify-center gap-1.5 rounded-full text-[0.74rem] font-medium text-muted transition-colors hover:text-ink"
               >
                 <ShieldQuestion className="h-3.5 w-3.5" aria-hidden="true" />
-                Not now — browse rooms instead
+                Not now, show me the rooms
               </button>
             </>
           )}

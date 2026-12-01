@@ -1,5 +1,5 @@
 /**
- * CoFlow — an aesthetic body-doubling focus room.
+ * CoFlow, an aesthetic body-doubling focus room.
  *
  * App is the composition root: it owns the hooks, persists the selected room and
  * passes narrow, typed prop bundles down to purely presentational sections.
@@ -44,6 +44,7 @@ import { useSupabaseClient } from './hooks/useSupabaseClient.js';
 import { useInviteGuest, useInviteHost } from './hooks/useRoomDoor.js';
 import { usePrefs } from './hooks/usePrefs.js';
 import { useAuth } from './hooks/useAuth.js';
+import { playChime, setChimeTheme } from './lib/chime.js';
 
 import { DEFAULT_ROOM_ID, getRoom } from './data/rooms.js';
 import { STORAGE_KEYS, readStorage, writeStorage } from './lib/storage.js';
@@ -85,7 +86,7 @@ function saveGuestSession(value) {
 /**
  * Two build ids, on purpose.
  *
- * `compiledBuild` is baked into this bundle by Vite's `define` — it is the build
+ * `compiledBuild` is baked into this bundle by Vite's `define`, it is the build
  * the *code* came from. `documentBuild` is the stamp in the HTML around it. If a
  * cache ever pairs a fresh document with a stale bundle, the two disagree and
  * the app can say so out loud instead of quietly serving yesterday's features.
@@ -155,7 +156,7 @@ export default function App() {
       title: `${mode.minutes}-minute ${mode.label.toLowerCase()} complete`,
       body:
         mode.id === 'short'
-          ? 'Break over — ready for another block?'
+          ? 'Break over. Ready for another block?'
           : 'Stand up, breathe, then go again.',
     });
   }, []);
@@ -168,7 +169,7 @@ export default function App() {
 
   /*
    * Stale-bundle guard. If the document is from a newer build than the code
-   * inside it, the page is showing an older app than the server is serving —
+   * inside it, the page is showing an older app than the server is serving , 
    * the exact symptom of "the feature I just shipped isn't there". Reload once
    * against the document's build; the asset URLs are versioned, so the reload
    * cannot hand us the same stale bundle back.
@@ -281,7 +282,7 @@ export default function App() {
       scheduleSprint('focus', startsAt, minutes);
       setNotice({
         id: Date.now(),
-        title: `You're in — starts in a moment`,
+        title: `You are in. The clock starts in a moment`,
         body: `${minutes} minutes of shared focus.`,
       });
     } else if (adoptSprint('focus', endsAt, minutes)) {
@@ -310,7 +311,7 @@ export default function App() {
     setNotice({
       id: Date.now(),
       title: 'Door closed',
-      body: 'The host ended the private room — you are back in the public one.',
+      body: 'The host closed the private room, so you are back in the public one.',
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [guest.state]);
@@ -349,8 +350,38 @@ export default function App() {
   const realtime = useRealtimeRoom({ client, roomId, topic, identity });
   const hasRemotePeers = realtime.isLive && realtime.remotePeers.length > 0;
 
+  /* The chime palette follows the theme: same gesture, different material. The
+     first run only sets the palette, so loading the app stays silent; every
+     later change answers with a short phrase in the new material. */
+  const themeCueRef = useRef(false);
+  useEffect(() => {
+    setChimeTheme(theme);
+    if (themeCueRef.current) playChime('theme');
+    else themeCueRef.current = true;
+  }, [theme]);
+
   /* Stable function references for effect/callback dependencies. */
   const { announceCheckoff } = realtime;
+
+  /* Someone knocked at the door. One cue per new knock, not per render. */
+  const knockCountRef = useRef(host.knocks.length);
+  useEffect(() => {
+    if (host.knocks.length > knockCountRef.current) playChime('knock');
+    knockCountRef.current = host.knocks.length;
+  }, [host.knocks.length]);
+
+  /* Somebody sat down beside you. The first sync after connecting fills the
+     room, and announcing a crowd is noise, so the cue only fires once the room
+     has been seen at least once and a new key appears after that. */
+  const peerIdsRef = useRef(null);
+  useEffect(() => {
+    const ids = new Set(realtime.remotePeers.map((peer) => peer.id));
+    if (peerIdsRef.current) {
+      const arrived = [...ids].some((id) => !peerIdsRef.current.has(id));
+      if (arrived && realtime.isLive) playChime('join');
+    }
+    peerIdsRef.current = ids;
+  }, [realtime.remotePeers, realtime.isLive]);
 
   /* Momentum ping: announce that a goal landed, never *which* goal. */
   const logCountRef = useRef(goals.log.length);
@@ -367,7 +398,7 @@ export default function App() {
         setNotice({
           id: Date.now(),
           title: `Synced with ${sprint.hostName}`,
-          body: `Same ${sprint.minutes}-minute clock now — same start, same finish.`,
+          body: `Same ${sprint.minutes} minute clock now, same start and same finish.`,
         });
       }
     },
@@ -484,7 +515,7 @@ export default function App() {
         toggleTimer();
         return;
       }
-      // `,` opens settings — the shortcut people already have in their fingers.
+      // `,` opens settings, the shortcut people already have in their fingers.
       if (event.key === ',' && !event.metaKey && !event.ctrlKey && !event.altKey) {
         event.preventDefault();
         setSettingsOpen(true);
@@ -537,15 +568,15 @@ export default function App() {
       <main
         id="main"
         ref={scopeRef}
-        className="relative mx-auto w-full max-w-[92rem] px-4 pb-32 pt-4 sm:px-6 sm:pt-6 lg:px-8 lg:pb-12 2xl:max-w-[104rem]"
+        className="relative mx-auto w-full max-w-[92rem] px-4 pb-32 pt-5 sm:px-6 sm:pt-7 lg:px-9 lg:pb-14 lg:pt-8 2xl:max-w-[104rem] 2xl:px-12"
       >
-        <div data-entrance className="mb-4 sm:mb-5">
+        <div data-entrance className="mb-5 sm:mb-6 lg:mb-7">
           <RoomSelector roomId={roomId} onSelect={handleSelectRoom} />
         </div>
 
-        <div className="flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:gap-5">
+        <div className="flex flex-col gap-5 lg:grid lg:grid-cols-12 lg:gap-6">
           {/* ---------------- Left / centre column (7 of 12) ---------------- */}
-          <div className="flex flex-col gap-4 lg:col-span-7 lg:gap-5">
+          <div className="flex flex-col gap-5 lg:col-span-7 lg:gap-6">
             <div data-entrance>
               <RoomHeader room={room} presence={presence} />
             </div>
@@ -574,7 +605,7 @@ export default function App() {
           </div>
 
           {/* ---------------- Right column (5 of 12) ---------------- */}
-          <div className="flex flex-col gap-4 md:grid md:grid-cols-2 md:gap-4 lg:col-span-5 lg:flex lg:flex-col lg:gap-5">
+          <div className="flex flex-col gap-5 md:grid md:grid-cols-2 md:gap-5 lg:col-span-5 lg:flex lg:flex-col lg:gap-6">
             <div data-entrance>
               <AudioMixer mixer={mixer} className="h-full" />
             </div>
@@ -584,10 +615,10 @@ export default function App() {
           </div>
         </div>
 
-        <footer className="mt-6 flex flex-col items-center justify-between gap-2 border-t border-line/50 pt-5 text-[0.68rem] text-muted sm:flex-row lg:mt-8">
+        <footer className="mt-7 flex flex-col items-center justify-between gap-3 border-t border-line/50 pt-6 text-[0.68rem] text-muted sm:flex-row lg:mt-10">
           <p>
-            Goals and preferences stay on this device. Accounts are optional — a name and an
-            email, nothing else. Presence is live, in memory, never written to a database.
+            Goals and preferences stay on this device. Accounts are optional: a name and an
+            email, nothing more. Presence is live, in memory, and never written to a database.
             <span className="ml-1.5 opacity-60">· build {buildId}</span>
           </p>
           <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">

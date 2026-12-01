@@ -1,4 +1,5 @@
-"""Settings acceptance suite — the new surface plus the core loop it must not break."""
+"""Settings acceptance suite: the new surface plus the core loop it must not break."""
+
 
 import asyncio, re
 import json
@@ -183,6 +184,52 @@ async def main():
         await page.wait_for_timeout(600)
         await page.screenshot(path="/home/user/shots/settings-desktop.png", full_page=False)
         await page.keyboard.press("Escape")
+
+        # ---- six ambience channels and the quiet cues switch ----------------
+        page3 = await ctx.new_page()
+        await page3.goto(BASE + "?debug=1", wait_until="load")
+        await page3.wait_for_timeout(1200)
+        if await page3.locator("text=Skip setup").count():
+            await page3.get_by_role("button", name="Skip setup").click()
+            await page3.wait_for_timeout(400)
+        mixer = page3.locator('section[aria-label="Ambient audio mixer"]')
+        if await page3.get_by_role("button", name="Expand mixer").count():
+            await page3.get_by_role("button", name="Expand mixer").click()
+            await page3.wait_for_timeout(400)
+        found = {}
+        for channel in ["Brown Noise", "Soft Rain", "Café Hum", "Fireplace", "Night Wind", "Binaural Focus"]:
+            found[channel] = await mixer.get_by_text(channel, exact=False).count()
+        check(
+            "the mixer lists six ambience channels",
+            all(count >= 1 for count in found.values()),
+            json.dumps(found),
+        )
+
+        await page3.get_by_role("button", name="Open settings").click()
+        await page3.wait_for_timeout(400)
+        quiet = page3.get_by_role("dialog").get_by_role("switch", name="Quiet cues")
+        check("the quiet cues switch exists", await quiet.count() == 1)
+        before = await quiet.get_attribute("aria-checked")
+        await quiet.click()
+        await page3.wait_for_timeout(250)
+        after = await quiet.get_attribute("aria-checked")
+        stored = await page3.evaluate("() => JSON.parse(localStorage.getItem('coflow.v1:prefs') || '{}').chimeInterface")
+        check(
+            "toggling quiet cues flips the switch and persists",
+            before != after and stored is (after == "true"),
+            f"before={before} after={after} stored={stored}",
+        )
+        await page3.close()
+
+        # ---- the streak and focus marks are CoFlow glyphs, not stock icons ---
+        marks = await page.evaluate(
+            """() => {
+              const chips = [...document.querySelectorAll('svg')];
+              return chips.map((svg) => svg.getAttribute('class') || '');
+            }"""
+        )
+        stray = [cls for cls in marks if "lucide-flame" in cls or "lucide-sparkles" in cls]
+        check("no stock flame or sparkle icons remain on the room", stray == [], str(stray[:3]))
 
         check("no console errors in the core run", errors == [], str(errors[:3]))
         await ctx.close()

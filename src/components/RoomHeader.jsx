@@ -1,5 +1,5 @@
 /**
- * RoomHeader — room identity, connection state, presence and the way in.
+ * RoomHeader, room identity, connection state, presence and the way in.
  *
  * The room gets a duotone cover and its own emblem, so switching rooms feels
  * like walking into a different place rather than renaming a tab.
@@ -118,7 +118,7 @@ export default function RoomHeader({ room, presence }) {
       </div>
 
       {/* -------------------------------- body ------------------------------- */}
-      <div className="px-5 pb-5 pt-7 sm:px-6 sm:pb-6">
+      <div className="px-5 pb-6 pt-8 sm:px-7 sm:pb-7">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <h1 className="text-[1.55rem] font-semibold leading-tight tracking-[-0.025em] text-ink sm:text-3xl">
@@ -136,7 +136,7 @@ export default function RoomHeader({ room, presence }) {
                 type="button"
                 onClick={onOpenSession}
                 className="pill h-11 gap-1.5 pr-2.5 transition-colors duration-200 hover:border-accent/40 hover:text-ink sm:h-9"
-                aria-label="Invite — open session settings, sprints and links"
+                aria-label="Invite: open session settings, sprints and links"
               >
                 <Link2 className="h-3 w-3" aria-hidden="true" />
                 <span className="text-ink">Invite</span>
@@ -148,7 +148,7 @@ export default function RoomHeader({ room, presence }) {
                 type="button"
                 onClick={onOpenSession}
                 className="pill h-11 gap-1.5 tabular-nums transition-colors hover:border-accent/40 hover:text-ink sm:h-9"
-                title="Session length — change it here"
+                title="Session length. Change it here."
               >
                 <ClockGlyph className="h-3.5 w-3.5" />
                 <span className="text-ink">{minutes ?? 25} min</span>
@@ -183,7 +183,7 @@ export default function RoomHeader({ room, presence }) {
           </p>
         ) : isLive && isSimulated ? (
           <p className="mt-2 text-[0.68rem] text-muted">
-            Channel connected — these are demo peers until someone else opens the invite link.
+            Channel connected. These are demo peers until someone opens your invite link.
           </p>
         ) : null}
       </div>

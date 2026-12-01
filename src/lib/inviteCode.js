@@ -1,5 +1,5 @@
 /**
- * inviteCode.js — signed, expiring invite codes.
+ * inviteCode.js, signed, expiring invite codes.
  *
  * A code is `<base64url(payload)>.<base64url(hmac)>`. The payload is readable
  * on purpose (the guest needs the room name, length and start time to show a
@@ -8,10 +8,10 @@
  * host's tab.
  *
  * What that buys us without a database:
- *   • expiry       — `e` is inside the signature, so it can't be extended
- *   • integrity    — a guest can't quietly change the length or start time
- *   • rotation     — a new nonce invalidates every previously minted code
- *   • revocation   — rotating also re-keys the room topic (see useRoomDoor)
+ *   • expiry      , `e` is inside the signature, so it can't be extended
+ *   • integrity   , a guest can't quietly change the length or start time
+ *   • rotation    , a new nonce invalidates every previously minted code
+ *   • revocation  , rotating also re-keys the room topic (see useRoomDoor)
  */
 
 import { randomToken } from './realtime.js';
@@ -120,7 +120,7 @@ export async function createInviteCode(input) {
 }
 
 /**
- * Parse a code without trusting it — used by the guest to render the door.
+ * Parse a code without trusting it, used by the guest to render the door.
  * @returns {{ ok: boolean, payload?: object, reason?: string }}
  */
 export function parseInviteCode(code) {
@@ -170,7 +170,7 @@ export async function verifyInviteCode(code, { hostKey, nonce }) {
 export const INVITE_REASON_COPY = Object.freeze({
   malformed: 'That invite link looks incomplete.',
   version: 'That invite was made by a newer version of CoFlow.',
-  expired: 'This invite has expired — ask for a fresh link.',
+  expired: 'That invite has expired. Ask for a fresh link.',
   signature: 'This link was not minted by that host.',
   stale: 'That link has been replaced by a newer one.',
 });

@@ -1,9 +1,9 @@
 /**
- * SettingsSheet — the one place that decides how CoFlow *starts*.
+ * SettingsSheet, the one place that decides how CoFlow *starts*.
  *
  * Deliberately not a second home for everything: the theme switcher stays in the
  * header and the volume sliders stay in the room mixer, because a control you
- * reach for mid-sprint shouldn't cost two clicks. Settings owns preferences —
+ * reach for mid-sprint shouldn't cost two clicks. Settings owns preferences , 
  * your name, your theme default, how long a block is and what a break does,
  * which cues make a sound, and less motion.
  *
@@ -253,8 +253,8 @@ export default function SettingsSheet({
                 className="mt-1 w-full rounded-xl border border-line/80 bg-elevated/60 px-3 py-2 text-[0.88rem] text-ink outline-none transition-colors focus:border-accent/70"
               />
               <p className="mt-1 text-[0.68rem] leading-relaxed text-muted">
-                Others see this the moment you save. Your avatar colour is derived from it —
-                rename and the colour moves with you.
+                Others see this the moment you save. Your colour is derived from the name, so
+                it moves with you when you change it.
               </p>
             </div>
           </div>
@@ -336,7 +336,7 @@ export default function SettingsSheet({
         <Section
           icon={AlarmClock}
           title="Sprint"
-          description="The clock keeps its design — these are the lengths it starts with."
+          description="The clock keeps its design. These are the lengths it starts with."
           onReset={() => {
             resetSection('sprint');
             timer.setMinutes(25, 'focus');
@@ -450,7 +450,7 @@ export default function SettingsSheet({
         <Section
           icon={Volume2}
           title="Sound"
-          description="Levels live in the room mixer; this is what makes a noise on its own."
+          description="Volumes live in the room mixer. These are the cues CoFlow makes on its own."
           onReset={() => resetSection('sound')}
           resetLabel="Reset sound preferences"
         >
@@ -468,7 +468,7 @@ export default function SettingsSheet({
           </Row>
           <Row
             label="Goal chime"
-            description="A short blip when you check off a micro-goal."
+            description="A short blip when you check off a micro goal."
             htmlFor={`${idPrefix}-chime-goal`}
           >
             <Switch
@@ -476,6 +476,18 @@ export default function SettingsSheet({
               label="Goal chime"
               checked={prefs.chimeGoal}
               onChange={() => setPref('chimeGoal', !prefs.chimeGoal)}
+            />
+          </Row>
+          <Row
+            label="Quiet cues"
+            description="Starting, pausing, a knock at the door, someone joining."
+            htmlFor={`${idPrefix}-chime-interface`}
+          >
+            <Switch
+              id={`${idPrefix}-chime-interface`}
+              label="Quiet cues"
+              checked={prefs.chimeInterface}
+              onChange={() => setPref('chimeInterface', !prefs.chimeInterface)}
             />
           </Row>
           <Row
@@ -506,8 +518,8 @@ export default function SettingsSheet({
             <div>
               <dt className="text-ink">What is stored</dt>
               <dd>
-                Your name, theme, sprint lengths, goals, ambience levels and these preferences —
-                in this browser only. Nothing is written to a database, and there are no accounts.
+                Your name, theme, sprint lengths, goals, ambience levels and these preferences,
+                in this browser only. Nothing is written to a database unless you make an account.
               </dd>
             </div>
             <div>

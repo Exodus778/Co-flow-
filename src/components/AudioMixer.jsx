@@ -1,5 +1,5 @@
 /**
- * AudioMixer — master toggle plus four independent procedural channels.
+ * AudioMixer, master toggle plus six independent procedural channels.
  *
  * Every sound is synthesised in the browser (see lib/audioEngine.js). The mixer
  * is collapsed into an accordion on phones and always open on tablet+.
@@ -44,7 +44,7 @@ export default function AudioMixer({ mixer, className = '' }) {
 
   return (
     <section
-      className={`card overflow-hidden p-5 theme-tween sm:p-6 ${className}`}
+      className={`card overflow-hidden p-5 theme-tween sm:p-7 ${className}`}
       aria-label="Ambient audio mixer"
     >
       <div className="flex items-start justify-between gap-3">
@@ -99,7 +99,7 @@ export default function AudioMixer({ mixer, className = '' }) {
       </div>
 
       <div ref={bodyRef} id="audio-channels" className="overflow-hidden">
-        <ul className="mt-5 space-y-4">
+        <ul className="mt-6 space-y-5">
           {channels.map((channel) => {
             const value = volumes[channel.id] ?? 0;
             const isOn = value > 0 && !muted;
@@ -162,7 +162,7 @@ export default function AudioMixer({ mixer, className = '' }) {
         <p className="mt-4 flex items-start gap-2 rounded-xl border border-line/70 bg-elevated/40 px-3 py-2.5 text-[0.68rem] leading-relaxed text-muted">
           <Volume2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted/80" aria-hidden="true" />
           <span>
-            Audio unlocks on your first interaction — a browser policy, not a bug.
+            Audio unlocks on your first interaction. That is a browser policy, not a bug.
             {!isReady && isSupported ? ' Binaural tones are best with headphones.' : ''}
           </span>
         </p>
