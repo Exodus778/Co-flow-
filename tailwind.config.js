@@ -17,6 +17,8 @@ export default {
         onaccent: 'rgb(var(--c-on-accent) / <alpha-value>)',
       },
       fontFamily: {
+        display: ['Spectral', 'Georgia', 'Times New Roman', 'serif'],
+        ui: ['Karla', 'ui-sans-serif', 'system-ui', 'sans-serif'],
         sans: [
           'ui-sans-serif',
           'system-ui',

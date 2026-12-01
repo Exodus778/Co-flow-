@@ -648,14 +648,15 @@ export default function App() {
         onOpenAuth={openAuth}
       />
 
+
       <AuthScreen
         open={authOpen}
         initialMode={authMode}
         onClose={() => setAuthOpen(false)}
         auth={auth}
         displayName={/^guest\b/i.test(displayName) ? '' : displayName}
-        avatarId={sessionId}
-        roomName={room.name}
+        theme={theme}
+        onThemeChange={setTheme}
       />
 
       <KnockToast knocks={host.knocks} onAccept={host.accept} onDecline={host.decline} />

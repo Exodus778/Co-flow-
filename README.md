@@ -131,6 +131,9 @@ hashed password, `display_name` in `user_metadata`) and **no tables**. No
 profiles, no sessions, no rows anyone could query later.
 
 * **Two ways in** — email + password, or a one-time magic link.
+* **The page itself** — one centred column, a serif statement, fields that are
+  lines rather than boxes, and the theme switcher in the corner so the page can be
+  recoloured without leaving it. The guest link sits at the bottom, always.
 * **Confirm email is on.** A fresh signup shows *Check your inbox* instead of
   dropping you into a session; you finish by clicking the link.
 * **Magic links are PKCE.** The link only completes in the browser that asked
@@ -204,6 +207,7 @@ src/
   components/AuthScreen.jsx  the account surface — signup, signin, link sent, confirm
   data/rooms.js              four rooms, their cast and task pools
 public/                      icon set, manifest, OG card
+public/fonts/                Spectral + Karla, woff2, latin subset (84 KB)
 ```
 
 ### Storage keys
@@ -219,6 +223,21 @@ written only when someone signs in. Clear it and you are simply a guest again.
 validator coerces booleans, rejects unknown enums (a `breakRule` of
 `"the-floor-is-lava"` becomes `"auto"`) and drops prototype-polluting keys — the
 suite asserts that a corrupt payload lands on defaults with no console noise.
+
+---
+
+## Type
+
+Two faces, both self hosted, no font CDN and no flash of an unstyled heading:
+
+| Face | Where | Licence |
+| --- | --- | --- |
+| **Spectral** 400 + italic | headlines, the name you type, statements | SIL Open Font Licence 1.1 |
+| **Karla** 400 + 700 | labels, fields, buttons, captions | SIL Open Font Licence 1.1 |
+
+Four woff2 files, 84 KB together, latin subset. The rest of the interface keeps the
+system stack, so the serif reads as a deliberate voice rather than a theme applied
+to everything. Tailwind gets two families: `font-display` and `font-ui`.
 
 ---
 
@@ -241,9 +260,9 @@ suite asserts that a corrupt payload lands on defaults with no console noise.
 ## Verification
 
 `npm run verify` runs six browser suites against the built app (`tests/`, ~2½ minutes):
-core flows (15), settings (18), accounts (16), security/adversarial (15),
+core flows (15), settings (18), accounts (17), security/adversarial (15),
 production/serving (21) and accessibility via axe-core (8). The last full pass was
-**93/93** on build `20261201080615`; the detailed report with findings and residual
+**94/94** on build `20261201090814`; the detailed report with findings and residual
 risks is [`QA-REPORT.md`](./QA-REPORT.md).
 
 The accounts suite never creates a user: the failure paths (wrong password, bad

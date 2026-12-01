@@ -12,7 +12,7 @@ import { THEMES } from '../themes/themes.js';
 
 gsap.registerPlugin(useGSAP);
 
-export default function ThemeSwitcher({ theme, onChange, label = 'Colour theme' }) {
+export default function ThemeSwitcher({ theme, onChange, label = 'Colour theme', compact = false }) {
   const scopeRef = useRef(null);
   const previousTheme = useRef(theme);
 
@@ -48,7 +48,8 @@ export default function ThemeSwitcher({ theme, onChange, label = 'Colour theme' 
             onClick={() => onChange(option.id)}
             aria-pressed={isActive}
             title={`${option.name} — ${option.description}`}
-            className={`group flex h-10 items-center gap-2 rounded-full px-2.5 text-xs font-medium transition-colors duration-200 sm:h-8 ${
+            aria-label={compact ? option.name : undefined}
+            className={`group flex h-10 items-center gap-2 rounded-full text-xs font-medium transition-colors duration-200 ${compact ? 'w-10 justify-center px-0 sm:h-9 sm:w-9' : 'px-2.5 sm:h-8'} ${
               isActive
                 ? 'bg-surface text-ink shadow-[0_1px_0_0_rgb(255_255_255/0.06)_inset]'
                 : 'text-muted hover:text-ink'
@@ -71,7 +72,7 @@ export default function ThemeSwitcher({ theme, onChange, label = 'Colour theme' 
                 }`}
               />
             </span>
-            <span className={isActive ? 'inline' : 'hidden sm:inline'}>{option.name}</span>
+            {compact ? null : <span className={isActive ? 'inline' : 'hidden sm:inline'}>{option.name}</span>}
           </button>
         );
       })}

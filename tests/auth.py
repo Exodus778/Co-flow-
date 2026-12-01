@@ -69,7 +69,7 @@ async def main():
         surface = await open_auth(page)
         check(
             "the signup screen opens",
-            await surface.locator("h1", has_text="Carry your name").count() == 1,
+            await surface.locator("h1", has_text="One small thing").count() == 1,
         )
         check(
             "signup asks for name, email and password",
@@ -108,10 +108,17 @@ async def main():
         visible = await surface.locator("input[type=text][name=new-password]").count()
         check("password reveal toggles the field type", visible == 1)
 
+        await surface.get_by_role("button", name="Matcha", exact=True).click()
+        await page.wait_for_timeout(900)
+        themed = await page.evaluate("() => document.documentElement.dataset.theme")
+        check("the theme switches from the account page itself", themed == "matcha", themed)
+        await surface.get_by_role("button", name="Midnight", exact=True).click()
+        await page.wait_for_timeout(700)
+
         # --------------------------------------------------- 3. keyboard + a11y
         await page.keyboard.press("Escape")
         await page.wait_for_timeout(500)
-        closed = await surface.locator("h1", has_text="Carry your name").count() == 0
+        closed = await surface.locator("h1", has_text="One small thing").count() == 0
         focus_back = await page.evaluate(
             "() => document.activeElement?.getAttribute('aria-label') || ''"
         )
@@ -127,7 +134,7 @@ async def main():
         await page.goto(BASE, wait_until="load")
         await page.wait_for_timeout(1600)
         surface = await open_auth(page)
-        await surface.get_by_role("button", name=re.compile("^Sign in$")).first.click()
+        await surface.get_by_role("button", name="Sign in", exact=True).click()
         await page.wait_for_timeout(300)
         await surface.locator("input[type=email]").fill("coflow.qa.nonexistent@example.com")
         await surface.locator("input[type=password]").fill("definitely-not-the-password")

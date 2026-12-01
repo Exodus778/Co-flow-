@@ -1,82 +1,79 @@
 /**
- * AuthScreen — optional accounts, given a room to stand in.
+ * AuthScreen — the doorway, set like a printed page.
  *
- * A full surface rather than a sheet: on desktop it splits into the form on the
- * left and the room you are about to carry your name into on the right; on a
- * phone it collapses to one warm column. Nothing here is required — the screen
- * says so, and every guest path stays account-free.
+ * One centred column of type: a serif statement, a quiet rule, and fields that
+ * are lines rather than boxes. Colour comes from the same tokens as the room, so
+ * the page changes with the theme it was opened in, and the theme can be changed
+ * from here without leaving.
  *
- * States: idle → submitting → (confirm | link-sent | signed-in) | error.
- * Escaping or closing returns you exactly where you were.
+ * Nothing on this surface is required. The guest door is a plain link at the
+ * bottom, and closing the page puts you back exactly where you stood.
+ *
+ * States: idle → submitting → (confirm | link-sent) | error.
  */
 
 import { useEffect, useId, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
-import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  Eye,
-  EyeOff,
-  Lock,
-  Mail,
-  MailCheck,
-  ShieldCheck,
-  UserRound,
-  X,
-} from 'lucide-react';
-import Avatar from './Avatar.jsx';
+import { ArrowRight, Eye, EyeOff, Mail, MailCheck, X } from 'lucide-react';
 import { MIN_PASSWORD_LENGTH, passwordStrength } from '../hooks/useAuth.js';
-import { RoomGlyph, BrandMark } from './icons/index.jsx';
+import { BrandMark } from './icons/index.jsx';
+import ThemeSwitcher from './ThemeSwitcher.jsx';
 import { NAME_MAX_LENGTH } from '../lib/sanitize.js';
 
 gsap.registerPlugin(useGSAP);
 
 const MODES = {
-  signup: { id: 'signup', label: 'Create account', cta: 'Create account' },
-  signin: { id: 'signin', label: 'Sign in', cta: 'Sign in' },
+  signup: {
+    id: 'signup',
+    label: 'Create account',
+    cta: 'Enter the room',
+    head: ['One small thing.', 'One room.'],
+    sub: 'Tell us what to call you, then how to reach you. Neither is needed to sit down, but a name follows you between browsers.',
+  },
+  signin: {
+    id: 'signin',
+    label: 'Sign in',
+    cta: 'Take my seat',
+    head: ['Welcome back.', 'Take your seat.'],
+    sub: 'Your name and colour are waiting. Everything else, the streak and the goals, still lives on this device.',
+  },
 };
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function StrengthMeter({ password }) {
+function StrengthTicks({ password }) {
   const { score, label } = passwordStrength(password);
-  const tone = score >= 4 ? 'bg-accent' : score === 3 ? 'bg-accent/80' : score === 2 ? 'bg-accent2/80' : 'bg-line';
   return (
-    <div className="mt-2 flex items-center gap-2" aria-hidden="true">
-      <div className="flex flex-1 gap-1">
-        {[1, 2, 3, 4].map((tick) => (
-          <span
-            key={tick}
-            className={`h-1 flex-1 rounded-full transition-colors duration-300 ${
-              score >= tick ? tone : 'bg-line/50'
-            }`}
-          />
-        ))}
-      </div>
-      <span className="w-20 text-right text-[0.62rem] font-medium uppercase tracking-[0.08em] text-muted">
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center gap-1" aria-hidden="true">
+      {[1, 2, 3, 4].map((tick) => (
+        <span
+          key={tick}
+          className={`h-[2px] flex-1 rounded-full transition-colors duration-300 ${
+            score >= tick ? (score >= 3 ? 'bg-accent' : 'bg-accent2/80') : 'bg-transparent'
+          }`}
+        />
+      ))}
+      <span className="ml-2 w-16 shrink-0 text-right text-[0.6rem] font-bold uppercase tracking-[0.1em] text-muted">
         {password.length > 0 ? label : ''}
       </span>
     </div>
   );
 }
 
-function Field({ id, label, icon: Icon, hint, children }) {
+function LineField({ id, label, children, strength }) {
   return (
-    <div>
-      <label htmlFor={id} className="mb-1.5 block text-[0.7rem] font-semibold uppercase tracking-[0.1em] text-muted">
+    <div className="text-left">
+      <label
+        htmlFor={id}
+        className="block text-[0.64rem] font-bold uppercase tracking-[0.15em] text-muted"
+      >
         {label}
       </label>
-      <div className="relative">
-        <Icon
-          className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
-          strokeWidth={2}
-          aria-hidden="true"
-        />
+      <div className="relative border-b border-line/80 transition-colors duration-200 focus-within:border-accent">
         {children}
+        {strength}
       </div>
-      {hint ? <div className="min-h-[1.1rem]">{hint}</div> : null}
     </div>
   );
 }
@@ -87,8 +84,8 @@ export default function AuthScreen({
   onClose,
   auth,
   displayName,
-  roomName = 'a focus room',
-  avatarId,
+  theme = 'midnight',
+  onThemeChange,
 }) {
   const idPrefix = useId();
   const [mode, setMode] = useState(initialMode);
@@ -118,7 +115,17 @@ export default function AuthScreen({
     setNotice('');
   }, [open, initialMode, displayName]);
 
-  /* Focus, scroll lock and Escape — the same contract as the rest of the app. */
+  /* Focus, scroll lock and Escape — the same contract as the rest of the app.
+   *
+   * The element to return to is captured once per open, and the close handler is
+   * read through a ref: the parent re-renders on every timer tick, and a fresh
+   * `onClose` identity must not re-run this effect, or focus would be restored to
+   * a control inside the surface that is about to unmount. */
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  const modeRef = useRef(initialMode);
+  modeRef.current = initialMode;
+
   useEffect(() => {
     if (!open) return undefined;
     restoreRef.current = document.activeElement;
@@ -126,14 +133,42 @@ export default function AuthScreen({
     document.body.style.overflow = 'hidden';
 
     const timer = window.setTimeout(() => {
-      const first = initialMode === 'signup' ? scopeRef.current?.querySelector('#auth-name') : emailRef.current;
+      const first = modeRef.current === 'signup' ? scopeRef.current?.querySelector('#auth-name') : emailRef.current;
       first?.focus?.();
-    }, 80);
+    }, 90);
+
+    /* Tab stays inside the page: the room behind it is still in the document and
+       must not take the focus ring away from the form. */
+    const focusables = () =>
+      Array.from(
+        scopeRef.current?.querySelectorAll(
+          'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ) ?? [],
+      ).filter((element) => element.offsetParent !== null || element === document.activeElement);
 
     const onKeyDown = (event) => {
       if (event.key === 'Escape') {
         event.stopPropagation();
-        onClose();
+        closeRef.current?.();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const items = focusables();
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      if (!scopeRef.current?.contains(active)) {
+        event.preventDefault();
+        first.focus();
+        return;
+      }
+      if (event.shiftKey && active === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
       }
     };
     document.addEventListener('keydown', onKeyDown, true);
@@ -144,7 +179,7 @@ export default function AuthScreen({
       document.body.style.overflow = previousOverflow;
       if (restoreRef.current instanceof HTMLElement) restoreRef.current.focus?.();
     };
-  }, [open, initialMode, onClose]);
+  }, [open]);
 
   useGSAP(
     () => {
@@ -154,19 +189,12 @@ export default function AuthScreen({
         document.documentElement.dataset.reduceMotion === 'true';
       if (reduced) return;
       gsap.from('[data-auth-anim]', {
-        y: 14,
+        y: 12,
         opacity: 0,
-        duration: 0.5,
-        stagger: 0.06,
+        duration: 0.55,
+        stagger: 0.05,
         ease: 'power3.out',
         clearProps: 'transform,opacity',
-      });
-      gsap.to('[data-auth-emblem]', {
-        y: -8,
-        duration: 4.2,
-        repeat: -1,
-        yoyo: true,
-        ease: 'sine.inOut',
       });
     },
     { dependencies: [open, mode], scope: scopeRef },
@@ -174,6 +202,7 @@ export default function AuthScreen({
 
   if (!open) return null;
 
+  const copy = MODES[mode];
   const strength = passwordStrength(password);
   const canSubmit =
     phase !== 'submitting' &&
@@ -242,59 +271,88 @@ export default function AuthScreen({
   };
 
   const inputClass =
-    'h-11 w-full rounded-xl border border-line/80 bg-elevated/60 pl-10 pr-3 text-[0.88rem] text-ink placeholder:text-muted/70 outline-none transition-colors focus:border-accent/70';
+    'h-12 w-full bg-transparent pr-9 text-[0.95rem] text-ink placeholder:text-muted/60 outline-none';
 
   return (
-    <div ref={scopeRef} data-auth-surface className="fixed inset-0 z-[59] overflow-y-auto bg-canvas">
+    <div
+      ref={scopeRef}
+      data-auth-surface
+      className="fixed inset-0 z-[59] overflow-y-auto bg-canvas font-ui theme-tween"
+    >
       <div
         role="region"
         aria-label={mode === 'signup' ? 'Create your account' : 'Sign in to CoFlow'}
-        className="grid min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]"
+        className="relative flex min-h-full flex-col"
       >
-        {/* ------------------------------- form ------------------------------- */}
-        <div className="relative flex flex-col justify-center px-5 py-10 sm:px-10 lg:px-14">
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close and go back to the room"
-            className="absolute right-4 top-4 grid h-11 w-11 place-items-center rounded-full border border-line/80 text-muted transition-colors hover:text-ink sm:right-6 sm:top-6"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+        {/* colour, from the same tokens as the room */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 bg-[radial-gradient(46rem_32rem_at_18%_-8%,rgb(var(--c-accent)/0.22),transparent_62%),radial-gradient(38rem_28rem_at_96%_108%,rgb(var(--c-accent2)/0.16),transparent_60%)]"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 bg-[linear-gradient(180deg,transparent_55%,rgb(var(--c-canvas)/0.65)_100%)]"
+        />
 
-          <div className="mx-auto w-full max-w-[26rem]">
-            <div data-auth-anim className="mb-7 flex items-center gap-2.5">
-              <span
-                className="grid h-10 w-10 place-items-center rounded-xl border border-line/80 bg-gradient-to-br from-accent/25 via-surface to-accent2/20 text-ink"
-                aria-hidden="true"
-              >
-                <BrandMark className="h-5 w-5" />
-              </span>
-              <div>
-                <p className="text-[1rem] font-semibold leading-none tracking-tight text-ink">CoFlow</p>
-                <p className="mt-1 text-[0.7rem] text-muted">Optional accounts</p>
-              </div>
-            </div>
+        <div className="relative flex items-center justify-between px-5 py-4 sm:px-8 sm:py-5">
+          <div className="flex items-center gap-2.5">
+            <span
+              className="grid h-9 w-9 place-items-center rounded-[0.6rem] border border-line/80 bg-surface/60 text-ink"
+              aria-hidden="true"
+            >
+              <BrandMark className="h-[1.1rem] w-[1.1rem]" />
+            </span>
+            <span className="text-[0.92rem] font-bold tracking-[-0.01em] text-ink">CoFlow</span>
+            <span className="text-[0.58rem] font-bold uppercase tracking-[0.16em] text-muted">beta</span>
+          </div>
 
-            <h1 data-auth-anim className="text-[1.6rem] font-semibold leading-[1.15] tracking-[-0.03em] text-ink">
-              Carry your name
+          <div className="flex items-center gap-2">
+            <ThemeSwitcher theme={theme} onChange={onThemeChange} compact />
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close and go back to the room"
+              className="grid h-11 w-11 place-items-center rounded-full border border-line/70 text-muted transition-colors hover:border-accent/40 hover:text-ink"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        <div className="relative flex flex-1 flex-col items-center justify-center px-5 pb-4 pt-1 sm:px-8 sm:pb-6">
+          <div className="w-full max-w-[27rem] text-center">
+            <p
+              data-auth-anim
+              className="text-[0.6rem] font-bold uppercase tracking-[0.2em] text-muted"
+            >
+              Beta, four rooms open
+            </p>
+
+            <h1
+              data-auth-anim
+              className="mt-3 font-display text-[2.05rem] leading-[1.06] tracking-[-0.024em] text-ink sm:text-[2.7rem]"
+            >
+              {copy.head[0]}
               <br />
-              into every room.
+              <em className="italic text-accent2">{copy.head[1]}</em>
             </h1>
-            <p data-auth-anim className="mt-2 text-[0.82rem] leading-relaxed text-muted">
-              An account remembers the name and colour you already chose, so rooms recognise you on a
-              new laptop. Everything else — goals, streak, themes — still lives on the device.
+
+            <p
+              data-auth-anim
+              className="mx-auto mt-3.5 max-w-[34ch] text-[0.9rem] leading-[1.6] text-muted"
+            >
+              {copy.sub}
             </p>
 
             {phase === 'confirm' ? (
-              <div role="status" className="mt-6 rounded-2xl border border-accent/30 bg-accent/10 p-4">
-                <p className="flex items-center gap-2 text-[0.85rem] font-semibold text-ink">
+              <div role="status" className="mt-8 border-t border-line/80 pt-6 text-left">
+                <p className="flex items-center gap-2 text-[0.88rem] font-bold text-ink">
                   <MailCheck className="h-4 w-4 text-accent" aria-hidden="true" />
                   Check your inbox
                 </p>
-                <p className="mt-1.5 text-[0.76rem] leading-relaxed text-muted">
-                  We sent a confirmation link to <span className="text-ink">{email}</span>. Open it in
-                  this browser to finish, then you can sign in from anywhere.
+                <p className="mt-2 text-[0.83rem] leading-relaxed text-muted">
+                  We sent a confirmation link to <span className="text-ink">{email}</span>. Open it in this
+                  browser to finish, then you can sign in from anywhere.
                 </p>
                 <button
                   type="button"
@@ -302,55 +360,34 @@ export default function AuthScreen({
                     setPhase('idle');
                     setMode('signin');
                   }}
-                  className="mt-3 text-[0.76rem] font-semibold text-accent underline decoration-accent/40 underline-offset-4"
+                  className="mt-4 text-[0.82rem] font-bold text-accent underline decoration-accent/40 underline-offset-4"
                 >
                   Already confirmed? Sign in
                 </button>
               </div>
             ) : phase === 'link-sent' ? (
-              <div role="status" className="mt-6 rounded-2xl border border-accent/30 bg-accent/10 p-4">
-                <p className="flex items-center gap-2 text-[0.85rem] font-semibold text-ink">
+              <div role="status" className="mt-8 border-t border-line/80 pt-6 text-left">
+                <p className="flex items-center gap-2 text-[0.88rem] font-bold text-ink">
                   <MailCheck className="h-4 w-4 text-accent" aria-hidden="true" />
                   Link sent
                 </p>
-                <p className="mt-1.5 text-[0.76rem] leading-relaxed text-muted">
-                  Open it on this device — the link signs you in once and expires shortly. No password
+                <p className="mt-2 text-[0.83rem] leading-relaxed text-muted">
+                  Open it on this device. The link signs you in once and expires shortly, and no password is
                   needed.
                 </p>
                 <button
                   type="button"
                   onClick={() => setPhase('idle')}
-                  className="mt-3 text-[0.76rem] font-semibold text-accent underline decoration-accent/40 underline-offset-4"
+                  className="mt-4 text-[0.82rem] font-bold text-accent underline decoration-accent/40 underline-offset-4"
                 >
                   Use a password instead
                 </button>
               </div>
             ) : (
-              <form onSubmit={submit} className="mt-6" noValidate>
-                <div
-                  data-auth-anim
-                  role="group"
-                  aria-label="Account action"
-                  className="mb-5 flex rounded-full border border-line/80 bg-elevated/50 p-1"
-                >
-                  {Object.values(MODES).map((option) => (
-                    <button
-                      key={option.id}
-                      type="button"
-                      aria-pressed={mode === option.id}
-                      onClick={() => switchMode(option.id)}
-                      className={`h-9 flex-1 rounded-full text-[0.78rem] font-semibold transition-colors ${
-                        mode === option.id ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'
-                      }`}
-                    >
-                      {option.label}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="space-y-3.5">
+              <form onSubmit={submit} className="mt-5 text-left" noValidate>
+                <div className="space-y-3.5 sm:space-y-4">
                   {mode === 'signup' ? (
-                    <Field id={`${idPrefix}-name`} label="Display name" icon={UserRound}>
+                    <LineField id="auth-name" label="What should we call you">
                       <input
                         id="auth-name"
                         name="name"
@@ -358,13 +395,13 @@ export default function AuthScreen({
                         value={name}
                         maxLength={NAME_MAX_LENGTH}
                         onChange={(event) => setName(event.target.value)}
-                        placeholder="How rooms should greet you"
-                        className={inputClass}
+                        placeholder="Ada"
+                        className="h-12 w-full bg-transparent pr-3 font-display text-[1.3rem] text-ink placeholder:text-muted/45 outline-none"
                       />
-                    </Field>
+                    </LineField>
                   ) : null}
 
-                  <Field id={`${idPrefix}-email`} label="Email" icon={Mail}>
+                  <LineField id={`${idPrefix}-email`} label="Email">
                     <input
                       ref={emailRef}
                       id={`${idPrefix}-email`}
@@ -380,22 +417,12 @@ export default function AuthScreen({
                       placeholder="you@example.com"
                       className={inputClass}
                     />
-                  </Field>
+                  </LineField>
 
-                  <Field
+                  <LineField
                     id={`${idPrefix}-password`}
                     label="Password"
-                    icon={Lock}
-                    hint={
-                      mode === 'signup' ? (
-                        <>
-                          <StrengthMeter password={password} />
-                          <span className="sr-only" aria-live="polite">
-                            {password.length > 0 ? `Password strength: ${strength.label}` : ''}
-                          </span>
-                        </>
-                      ) : null
-                    }
+                    strength={mode === 'signup' ? <StrengthTicks password={password} /> : null}
                   >
                     <input
                       ref={passwordRef}
@@ -405,15 +432,17 @@ export default function AuthScreen({
                       autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
                       value={password}
                       onChange={(event) => setPassword(event.target.value)}
-                      placeholder={mode === 'signup' ? `At least ${MIN_PASSWORD_LENGTH} characters` : 'Your password'}
-                      className={`${inputClass} pr-11`}
+                      placeholder={
+                        mode === 'signup' ? `At least ${MIN_PASSWORD_LENGTH} characters` : 'Your password'
+                      }
+                      className={inputClass}
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword((value) => !value)}
                       aria-label={showPassword ? 'Hide password' : 'Show password'}
                       aria-pressed={showPassword}
-                      className="absolute right-1 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-lg text-muted transition-colors hover:text-ink"
+                      className="absolute right-0 top-0 grid h-12 w-9 place-items-center text-muted transition-colors hover:text-ink"
                     >
                       {showPassword ? (
                         <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -421,123 +450,93 @@ export default function AuthScreen({
                         <Eye className="h-4 w-4" aria-hidden="true" />
                       )}
                     </button>
-                  </Field>
+                  </LineField>
+                  {mode === 'signup' ? (
+                    <span className="sr-only" aria-live="polite">
+                      {password.length > 0 ? `Password strength: ${strength.label}` : ''}
+                    </span>
+                  ) : null}
                 </div>
 
-                <div aria-live="polite" className="min-h-[1.4rem]">
+                <div aria-live="polite" className="min-h-[1.4rem] pt-2">
                   {error ? (
-                    <p role="alert" className="mt-2 text-[0.76rem] font-medium text-accent2">
+                    <p role="alert" className="text-[0.8rem] font-bold text-accent2">
                       {error}
                     </p>
                   ) : notice ? (
-                    <p className="mt-2 text-[0.76rem] font-medium text-accent">{notice}</p>
+                    <p className="text-[0.8rem] font-bold text-accent">{notice}</p>
                   ) : null}
                 </div>
 
                 <button
                   type="submit"
                   disabled={!canSubmit}
-                  className="mt-1 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-accent text-[0.85rem] font-semibold text-onaccent transition-[filter] hover:brightness-110 disabled:opacity-50"
+                  className="mt-1 flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-ink text-[0.86rem] font-bold tracking-[0.005em] text-canvas transition-opacity duration-200 hover:opacity-90 disabled:bg-line/70 disabled:text-muted"
                 >
-                  {phase === 'submitting' ? 'One moment…' : MODES[mode].cta}
+                  {phase === 'submitting' ? 'One moment…' : copy.cta}
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </button>
 
-                <div className="my-4 flex items-center gap-3 text-[0.66rem] uppercase tracking-[0.12em] text-muted">
-                  <span className="h-px flex-1 bg-line/60" aria-hidden="true" />
-                  or
-                  <span className="h-px flex-1 bg-line/60" aria-hidden="true" />
+                <p className="mt-3.5 text-center text-[0.82rem] text-muted">
+                  {mode === 'signup' ? (
+                    <>
+                      Already have a seat?{' '}
+                      <button
+                        type="button"
+                        onClick={() => switchMode('signin')}
+                        className="font-bold text-ink underline decoration-line underline-offset-4 transition-colors hover:decoration-accent"
+                      >
+                        Sign in
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      New here?{' '}
+                      <button
+                        type="button"
+                        onClick={() => switchMode('signup')}
+                        className="font-bold text-ink underline decoration-line underline-offset-4 transition-colors hover:decoration-accent"
+                      >
+                        Create an account
+                      </button>
+                    </>
+                  )}
+                </p>
+
+                <div className="mt-5 flex items-center gap-4">
+                  <span className="h-px flex-1 bg-line/70" aria-hidden="true" />
+                  <span className="text-[0.6rem] font-bold uppercase tracking-[0.18em] text-muted">or</span>
+                  <span className="h-px flex-1 bg-line/70" aria-hidden="true" />
                 </div>
 
                 <button
                   type="button"
                   onClick={magicLink}
                   disabled={phase === 'submitting'}
-                  className="flex h-11 w-full items-center justify-center gap-2 rounded-full border border-line/80 text-[0.82rem] font-semibold text-ink transition-colors hover:border-accent/40 disabled:opacity-50"
+                  className="mt-4 flex h-11 w-full items-center justify-center gap-2 text-[0.84rem] font-bold text-ink underline decoration-line underline-offset-4 transition-colors hover:decoration-accent disabled:opacity-40"
                 >
                   <Mail className="h-4 w-4" aria-hidden="true" />
                   Email me a sign-in link instead
                 </button>
 
-                <p className="mt-5 flex items-start gap-2 text-[0.68rem] leading-relaxed text-muted">
-                  <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
-                  CoFlow stores your email and display name, nothing else. Your password is hashed by
-                  Supabase and never reaches the app. Accounts are optional — joining a room never
-                  needs one.
+                <p className="mt-4 text-[0.72rem] leading-[1.6] text-muted">
+                  We keep your email and your name. Nothing else leaves this browser.
                 </p>
+
+                <div className="mt-5 border-t border-line/70 pt-4 text-center">
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="text-[0.82rem] font-medium text-muted underline decoration-line/80 underline-offset-4 transition-colors hover:text-ink hover:decoration-accent"
+                  >
+                    Continue as a guest
+                  </button>
+                </div>
               </form>
             )}
-
-            <button
-              type="button"
-              onClick={onClose}
-              className="mt-6 flex items-center gap-1.5 text-[0.76rem] font-medium text-muted transition-colors hover:text-ink"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              Continue without an account
-            </button>
           </div>
         </div>
 
-        {/* ------------------------------ the room ---------------------------- */}
-        <aside
-          aria-hidden="true"
-          className="relative hidden overflow-hidden border-l border-line/60 lg:block"
-        >
-          <div className="absolute inset-0 bg-[radial-gradient(58rem_38rem_at_20%_-10%,rgb(var(--c-accent)/0.30),transparent_60%),radial-gradient(46rem_32rem_at_90%_20%,rgb(var(--c-accent2)/0.22),transparent_58%)]" />
-          <div className="absolute inset-0 bg-gradient-to-b from-transparent via-canvas/40 to-canvas" />
-
-          <div className="relative flex h-full flex-col justify-between p-12">
-            <p className="text-[0.66rem] font-semibold uppercase tracking-[0.16em] text-accent">
-              Who you are, everywhere
-            </p>
-
-            <div className="flex flex-col items-center">
-              <span
-                data-auth-emblem
-                className="grid h-24 w-24 place-items-center rounded-3xl border border-line/70 bg-surface/50 text-accent shadow-lift backdrop-blur-md"
-              >
-                <RoomGlyph id="late-night-code" className="h-11 w-11" />
-              </span>
-
-              <div className="mt-10 w-full max-w-sm rounded-2xl border border-line/70 bg-surface/70 p-4 shadow-lift backdrop-blur-xl">
-                <p className="mb-3 text-[0.68rem] font-medium uppercase tracking-[0.12em] text-muted">
-                  {roomName}
-                </p>
-                <div className="flex items-center gap-3">
-                  <Avatar id={avatarId || name || 'you'} name={name || displayName || 'You'} size="lg" isSelf />
-                  <div className="min-w-0">
-                    <p className="truncate text-[0.85rem] font-semibold text-ink">
-                      {name || displayName || 'You'}
-                    </p>
-                    <p className="text-[0.7rem] text-muted">focusing · 25:00</p>
-                  </div>
-                  <span className="ml-auto grid h-6 w-6 place-items-center rounded-full bg-accent/15 text-accent">
-                    <Check className="h-3 w-3" strokeWidth={3} />
-                  </span>
-                </div>
-                <div className="mt-3 flex items-center gap-3 border-t border-line/50 pt-3 opacity-45">
-                  <Avatar id="maya-demo" name="Maya" size="md" />
-                  <div className="min-w-0">
-                    <p className="truncate text-[0.78rem] font-medium text-ink">Maya</p>
-                    <p className="text-[0.66rem] text-muted">deep work · 50:00</p>
-                  </div>
-                </div>
-                <div className="mt-2.5 flex items-center gap-3 opacity-25">
-                  <Avatar id="alex-demo" name="Alex" size="md" />
-                  <div className="min-w-0">
-                    <p className="truncate text-[0.78rem] font-medium text-ink">Alex</p>
-                    <p className="text-[0.66rem] text-muted">on a break · 05:00</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <p className="text-[0.7rem] leading-relaxed text-muted">
-              Same name, same colour, in every room you walk into — on any browser you sign in to.
-            </p>
-          </div>
-        </aside>
       </div>
     </div>
   );

@@ -194,6 +194,16 @@ not test is named.
 - **Rate limits.** Supabase throttles auth requests per hour; hammering the form in
   a test loop returns 429. The app surfaces the message but does not queue or retry.
 
+**Addendum, the redesign (build `20261201090814`).** The account page was rebuilt as
+a printed page: one column, a serif headline, underlined fields, a theme switcher in
+the corner. Two defects were found and fixed while testing it. Escape could restore
+focus to a control inside the page when the parent had re-rendered (a fresh `onClose`
+identity re-ran the effect and re-captured the restore target), and the room behind
+the page stayed reachable by Tab. The first is fixed by capturing the restore target
+once per open and reading the handler through a ref; the second by a Tab trap inside
+the surface. Axe now reports zero violations on the account screen in all three
+themes, and the suites cover the theme switch from the page itself.
+
 **Residual risks.**
 
 - Auth pages have no CSP (S3 still open) — the *only* surface where a typed

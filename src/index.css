@@ -3,6 +3,47 @@
 @tailwind utilities;
 
 /* ==========================================================================
+   TYPE
+   Two faces, self hosted, latin subset, 84 KB in total. Spectral carries the
+   statements (headlines, the name you type, the timer numerals); Karla carries
+   everything you touch. Nothing here calls a font CDN, so the first paint can
+   never flash an unstyled heading.
+   ========================================================================== */
+
+@font-face {
+  font-family: 'Spectral';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/spectral-400.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Spectral';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/spectral-italic-400.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Karla';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/karla-400.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Karla';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/karla-700.woff2') format('woff2');
+}
+
+
+/* ==========================================================================
    THEME ENGINE
    Three curated palettes. Each token is stored as an "R G B" triple so that
    Tailwind can compose alpha variants (`bg-surface/70`). Switching a theme is
