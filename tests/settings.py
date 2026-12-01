@@ -33,7 +33,7 @@ async def main():
         browser = await p.chromium.launch(executable_path=CH, args=LAUNCH_ARGS)
         ctx = await browser.new_context(viewport={"width": 1280, "height": 900})
         page, errors = await boot(ctx)
-        # Clear once, then reload — an init script would wipe storage on every
+        # Clear once, then reload, because an init script would wipe storage on every
         # navigation and quietly defeat the persistence checks below.
         await page.evaluate("() => { localStorage.clear(); sessionStorage.clear(); }")
         await page.reload(wait_until="load")
@@ -52,9 +52,12 @@ async def main():
         check("gear opens the Settings dialog", await dialog.count() == 1)
         title = await dialog.locator("h2").first.inner_text()
         check("dialog is titled Settings", title.strip() == "Settings", title)
-        for section in ["You", "Appearance", "Sprint", "Sound", "About"]:
-            assert await page.get_by_role("heading", name=section).count() == 1, section
-        check("all five sections rendered", True)
+        for section in ["You", "Appearance", "Sprint", "Sound", "Your data", "About"]:
+            named = await page.get_by_role(
+                "heading", name=re.compile(rf"^{section}$", re.IGNORECASE)
+            ).count()
+            assert named == 1, f"{section} headings: {named}"
+        check("all six sections rendered", True)
 
         # ---- keyboard: escape + focus restore --------------------------------
         await page.keyboard.press("Escape")

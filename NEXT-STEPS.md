@@ -1,8 +1,17 @@
 # Next steps for CoFlow
 
-Written after the production push on build `20261201124133`. Everything here is
-ordered by what would embarrass you first, not by what is most fun to build. Each
-line says where it touches and roughly what it costs.
+Rewritten on build `20261201132723`, after items 2 to 12 landed. Everything here
+is ordered by what would embarrass you first, not by what is most fun to build.
+Each line says where it touches and roughly what it costs.
+
+**Done since the first draft:** password reset (sign in, Forgot password, link,
+choose a new password); the production origin documented in the README and
+`.env.example`; what an account buys stated in a table on the door and in the
+README; a CI workflow at `.github/workflows/verify.yml`; audio that sleeps with
+the tab; an offline shell; export, import and delete; the keyboard layer; saved
+mixes; the week strip; safe-area and scroll-margin for phones; and a load pass
+that took first paint from 536 ms to 372 ms on a throttled phone profile. The
+suites went from 113 checks to 147, in seven suites.
 
 No em dashes. House rule.
 
@@ -11,94 +20,58 @@ No em dashes. House rule.
 ## P0, before you invite anyone
 
 **1. Connect a real sender, then turn confirmation back on.**
-Nothing sends mail today: `smtp_host` is null, so Supabase's built-in test mailer
-sits there refusing everyone but your own team at two messages an hour. Signup
-works because confirmation is off, but magic link and password reset do not, and
-the account surface still offers a magic link button. Resend, Postmark or SES,
-then raise Authentication, Rate Limits. Effort: an hour, mostly DNS.
-*Where:* Supabase dashboard, `src/lib/../hooks/useAuth.js` (nothing to change if
-you leave confirmation off).
+Still the first thing. Nothing sends mail: `smtp_host` is null, so the built-in
+test mailer refuses everyone but your own team at two messages an hour. Signup
+works because confirmation is off. Magic link and the new password reset do not
+send anything until this exists, and the recovery screen is honest about that
+rather than pretending. Resend, Postmark or SES, then raise Authentication, Rate
+Limits. Effort: an hour, mostly DNS.
+*Where:* Supabase dashboard. No app change; `mailer_autoconfirm` can stay off if
+you want the inbox screen back.
 
-**2. Add password reset before real users have passwords.**
-`resetPasswordForEmail` is not called anywhere in the app. Right now a user who
-forgets their password has no path at all, and an account with no recovery is a
-support ticket waiting. The recovery email template is already configured on the
-project, so this is UI plus one auth call. Effort: half a day.
-*Where:* `AuthScreen.jsx` (a "Forgot password" link in signin), `useAuth.js`, and
-a `PASSWORD_RECOVERY` handling branch when Supabase redirects back.
-
-**3. Point the project at your production origin.**
-`site_url` is `http://localhost:5173` and the allow list covers local ports plus
-`https://*.e2b.app/**`. The first deploy to a real domain will bounce every
-confirmation and magic link to the wrong host. Effort: five minutes.
-*Where:* Supabase, Authentication, URL Configuration.
-
-**4. Decide what an account actually buys.**
-Today it buys a name and a colour. Goals, streak, ambience and preferences stay
-in `localStorage`, so signing in on a second device gives you a nicer header and
-an empty queue. Either say that in one line on the door, or add
-`profiles`/`goals` tables with row level security and sync them. Effort:
-one line of copy, or a week of careful work.
-Consequence: the no-tracking promise in the README changes if you sync. Say so
-there at the same time.
-
-**5. Put the suites on a leash.**
-There is no `.github/`. The six browser suites take about two and a half minutes
-and have already caught real regressions this week (the Escape layering, the
-theme picker in the header, the door). Effort: an afternoon, once.
-*Where:* a workflow that runs `npm ci`, builds, runs `./serve.sh` in the
-background, then `./tests/run.sh`; Chromium is the only heavy dependency.
+**2. Add the security headers the favicon deserves.**
+The suites assert that there is no CSP because none is documented; a real deploy
+should have `Content-Security-Policy`, `Strict-Transport-Security`,
+`Permissions-Policy` and `Cross-Origin-Opener-Policy`, with the Supabase origin
+allowed for `connect-src` and `wss:`. Effort: an afternoon of getting the policy
+right, which is why it has not been rushed. *Where:* `serve.py`, plus the host's
+own config in production.
 
 ---
 
 ## P1, quality you will feel
 
-**6. Stop the audio when the tab is hidden.**
-Nothing listens for `visibilitychange`, so a hidden tab keeps every oscillator,
-both LFOs and the fireplace crackle scheduler running. Battery, and a laptop that
-gets warm in a bag. Suspend the graph on hide, resume on return with a short
-fade, and leave a playing sprint's clock alone. Effort: two hours.
-*Where:* `src/hooks/useAmbientAudio.js`, `src/lib/audioEngine.js`.
+**3. One real phone run.**
+The 320 px sweep is green, safe-area insets are in place, and a focused field now
+carries `scroll-margin` so the iOS keyboard does not hide it. What has never
+happened is a thumb on glass: reach to the mixer, the bottom bar against a home
+indicator, a sprint started one handed. Effort: an hour with a device and a list
+of what felt wrong.
 
-**7. An offline shell.**
-The manifest exists but there is no service worker, so a reload on a train is a
-blank page even though the timer design assumes it keeps running. Cache
-`app.js`, `app.css` and the four woff2 files behind the build stamp you already
-have in `/build.json`, and let the staleness guard do the rest. Effort: a day,
-including the honest update prompt.
-*Where:* new `public/sw.js`, registration in `main.jsx`.
+**4. A smaller animation layer, or none.**
+The bundle is now 101 kB of brotli and 720 ms of the 928 ms to DOM ready on a
+throttled phone. GSAP is the largest single dependency and it is doing entrances,
+a streak pop and a sheet slide. CSS transitions and `prefers-reduced-motion` do
+most of that already. Effort: two days, with a re-measure of the same script.
+*Where:* `BottomSheet.jsx`, `ActiveGoalSpotlight.jsx`, `App.jsx` timeline.
 
-**8. Take your data with you.**
-Everything lives in one device's `localStorage` and the only way to move it is to
-type it again. An export that writes one JSON file (prefs, goals, streak log,
-room) and an import that validates it, plus a "delete everything" button, is
-cheap and makes the privacy promise concrete rather than rhetorical. Effort: a
-day.
-*Where:* `src/lib/storage.js`, a section in Settings.
+**5. Sync, or say never.**
+Item 4 of the old list is answered on the door: an account buys a name and its
+colour, nothing else. The remaining decision is whether that is permanent. If it
+is, one sentence in the README closes it. If it is not, `profiles` and `goals`
+tables with row level security, an explicit opt in, and an honest rewrite of the
+no-tracking paragraph. Effort: one sentence, or a week.
 
-**9. A keyboard layer, not one shortcut.**
-Space and `,` are the whole vocabulary. Rooms `1` to `4`, `T` to cycle the theme,
-`G` to jump to the goal field, and `?` for a cheat sheet dialog would make the app
-feel owned by the people who use it daily. Effort: half a day, plus tests.
-*Where:* the shortcut effect in `App.jsx`.
+**6. An update prompt that is not a reload.**
+The service worker swaps caches on activation and the staleness guard reloads a
+stale document once. A sprint in progress reloads with it. A quiet "a new version
+is ready, it will apply after this block" would respect the timer. Effort: half a
+day. *Where:* `public/sw.js`, `index.html` guard, a small banner.
 
-**10. Presets in the mixer.**
-Six sliders is the right control surface and the wrong thing to dial every time
-you sit down. Two or three saved mixes ("Rain and fire", "Quiet room") stored in
-prefs would make the new channels actually get used. Effort: half a day.
-*Where:* `useAmbientAudio.js`, `AudioMixer.jsx`, `prefs.js`.
-
-**11. A week, honestly measured.**
-The check-off log is already in storage; a seven day strip beside the streak says
-what the number means without turning focus into a game. No badges, no confetti.
-Effort: half a day.
-*Where:* `ActiveGoalSpotlight.jsx`, `useGoals.js`.
-
-**12. One real phone run.**
-The 320 px overflow sweep is green, but safe-area insets under the fixed bottom
-bar, the iOS keyboard pushing the door form, and thumb reach on the mixer have
-only been checked in Chromium at emulated sizes. Effort: an hour with a device.
-*Where:* `MobileControlBar.jsx`, `index.css` (`env(safe-area-inset-bottom)`).
+**7. The export, scheduled.**
+Export is a button. Nobody presses it. A weekly reminder in Settings, or an
+automatic export whenever the goal log passes a threshold, would make the promise
+real for people who never open that section. Effort: half a day.
 
 ---
 

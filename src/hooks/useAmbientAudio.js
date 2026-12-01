@@ -1,5 +1,9 @@
 /**
- * useAmbientAudio, four procedurally synthesised ambience channels.
+ * useAmbientAudio, six procedurally synthesised ambience channels.
+
+ * The graph sleeps with the tab. Suspending rather than tearing down keeps the
+ * mix exactly where it was, so a minute in another window costs no battery and
+ * no restart.
  *
  * Audio is *lazily* created: nothing is instantiated until the user touches a
  * slider or the master toggle, which satisfies every browser autoplay policy.
@@ -13,6 +17,8 @@ import {
   createAmbientGraph,
   isAudioSupported,
   resumeAudio,
+  suspendAudio,
+  wakeAudio,
 } from '../lib/audioEngine.js';
 import { STORAGE_KEYS, isPlainObject, readStorage, writeStorage } from '../lib/storage.js';
 import { clampNumber } from '../lib/sanitize.js';
@@ -66,6 +72,33 @@ export const DEFAULT_VOLUMES = Object.freeze({
 });
 
 const CHANNEL_IDS = AMBIENT_CHANNELS.map((channel) => channel.id);
+
+/**
+ * Saved mixes. Six sliders is the right control surface and the wrong thing to
+ * dial every time you sit down, so the three arrangements most people converge
+ * on are one press away. Nothing is locked: a preset writes volumes, and the
+ * sliders stay exactly where you leave them.
+ */
+export const AMBIENT_PRESETS = Object.freeze([
+  {
+    id: 'quiet',
+    name: 'Quiet room',
+    hint: 'Barely there',
+    volumes: { brown: 22, rain: 0, cafe: 0, fire: 0, wind: 0, binaural: 0 },
+  },
+  {
+    id: 'rain-fire',
+    name: 'Rain and fire',
+    hint: 'Rain outside, fire in',
+    volumes: { brown: 0, rain: 46, cafe: 0, fire: 32, wind: 0, binaural: 0 },
+  },
+  {
+    id: 'deep',
+    name: 'Deep focus',
+    hint: 'Low bed, 40 Hz',
+    volumes: { brown: 18, rain: 0, cafe: 0, fire: 0, wind: 0, binaural: 30 },
+  },
+]);
 
 function validateStoredMixer(value) {
   if (!isPlainObject(value)) return undefined;
@@ -147,6 +180,32 @@ export function useAmbientAudio() {
     [ensureGraph],
   );
 
+  /** One press, a whole mix. Any slider can then be nudged from there. */
+  const applyPreset = useCallback(
+    (presetId) => {
+      const preset = AMBIENT_PRESETS.find((entry) => entry.id === presetId);
+      if (!preset) return;
+      const next = { ...DEFAULT_VOLUMES, ...preset.volumes };
+      setVolumes(next);
+
+      if (mutedRef.current) {
+        mutedRef.current = false;
+        setMuted(false);
+      }
+
+      ensureGraph()
+        .then((graph) => {
+          if (!graph) return;
+          graph.setMaster(1);
+          CHANNEL_IDS.forEach((id) => graph.setVolume(id, next[id] ?? 0));
+        })
+        .catch(() => {
+          /* audio is best-effort only */
+        });
+    },
+    [ensureGraph],
+  );
+
   const toggleMute = useCallback(() => {
     const nextMuted = !mutedRef.current;
     mutedRef.current = nextMuted;
@@ -200,6 +259,17 @@ export function useAmbientAudio() {
 
   const activeCount = CHANNEL_IDS.filter((id) => (volumes[id] ?? 0) > 0).length;
 
+  /* A hidden tab should not hum to an empty room, nor cook a laptop in a bag. */
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const onVisibility = () => {
+      if (document.hidden) suspendAudio();
+      else wakeAudio();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+
   return {
     channels: AMBIENT_CHANNELS,
     volumes,
@@ -210,5 +280,7 @@ export function useAmbientAudio() {
     setVolume,
     toggleMute,
     soloChannel,
+    applyPreset,
+    presets: AMBIENT_PRESETS,
   };
 }

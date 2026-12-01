@@ -36,6 +36,33 @@ export function getAudioContext() {
  * Must be called from a user gesture (click / pointerdown / keydown handler).
  * Creates the context if needed and resumes it if the browser suspended it.
  */
+/**
+ * Let the machine rest. Called when the tab is hidden: every oscillator, both
+ * wind LFOs and the crackle scheduler would otherwise keep running for a page
+ * nobody is looking at. Suspending the shared context stops all of it without
+ * tearing the graph down, so coming back is instant and in time.
+ */
+export function suspendAudio() {
+  const ctx = sharedContext;
+  if (!ctx || ctx.state !== 'running') return;
+  try {
+    ctx.suspend();
+  } catch {
+    /* a browser that refuses just keeps playing */
+  }
+}
+
+/** Coming back into view: only resume if the graph is still alive. */
+export function wakeAudio() {
+  const ctx = sharedContext;
+  if (!ctx || ctx.state !== 'suspended') return;
+  try {
+    ctx.resume();
+  } catch {
+    /* the next gesture will do it */
+  }
+}
+
 export async function resumeAudio() {
   const ctx = getAudioContext();
   if (!ctx) return null;

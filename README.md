@@ -80,6 +80,34 @@ and each section has its own Reset. It deliberately does **not** duplicate the
 theme switcher or the volume sliders, which stay where you reach for them
 mid-sprint: settings owns defaults, the room owns the moment.
 
+**A keyboard layer.** `Space` runs the sprint, `1` to `4` pick a room, `T` walks
+the themes, `G` puts the cursor in the goal field, `,` opens settings and `?`
+opens the list of all of it. Every shortcut stands down while you type in a
+field, and while a sheet or the account page is open, because a shortcut that
+fires in a text box is a bug.
+
+**Saved mixes.** Six sliders are the right control surface and the wrong thing to
+dial every time you sit down, so three arrangements (Quiet room, Rain and fire,
+Deep focus) are one press away in the mixer. They write volumes; the sliders stay
+where you leave them, and the mix persists as it always did.
+
+**A week strip.** The streak says how long, which is a claim. The seven-day strip
+on the focus card says how it has actually gone, oldest day first, counted from
+the same log the streak is, and described in full for a screen reader.
+
+**Your data, out and back in.** Settings, Your data exports everything this
+browser holds as one readable JSON file (goals, streak, theme, mixer, prefs, name
+and this device's door answer), imports it back after validating the signature and
+version, and can delete it all behind a two-press confirmation that offers "Keep
+it" in between. The file never contains a password or a session. There is no
+account to delete because there are no tables; this is the device.
+
+**An offline shell.** A service worker caches the document, the bundle and the
+icons under a cache named for the build. Coming back without a network gives you
+the room instead of a dinosaur, a new deploy replaces the cache in one step, and
+`/build.json` is never cached because it is the one thing whose whole job is to be
+current.
+
 **Invite-only rooms**, see below.
 
 ---
@@ -141,7 +169,20 @@ had already finished setup are treated as answered, so nobody is asked twice.
 CoFlow works exactly as before without an account: no wall, no prompt on first
 run, invite links unchanged. Signing in buys one thing, **your name and its
 colour follow you to another browser**, and nothing else. Goals, streak, theme,
-mixer levels and prefs stay on the device they were set on.
+mixer levels and prefs stay on the device they were set on. That sentence is the
+whole product, so the account surface repeats it rather than implying more:
+
+| | Without an account | With an account |
+| --- | --- | --- |
+| Start a sprint, join a room | yes | yes |
+| Goals, streak, week strip | on this device | on this device |
+| Theme, mixer levels, preferences | on this device | on this device |
+| Invite a friend, let them knock | yes | yes |
+| Your name and avatar colour elsewhere | no | **yes** |
+| Password reset by email | not applicable | yes, once a sender exists |
+
+Nothing is locked behind the door, and nothing about the room shortens when you
+decline it. A guest who never signs in is the intended path, not a trial.
 
 What actually exists in the Supabase project: the auth record itself (email,
 hashed password, `display_name` in `user_metadata`) and **no tables**. No
@@ -184,11 +225,28 @@ screens carry a resend that counts down with the project's one-a-minute rule.
 dev and preview ports plus `https://*.e2b.app/**`; add your production origin
 before going live, or every confirmation link will bounce to the wrong host.
 
+Going to a real origin takes three things, and the third is the one people forget:
+
+1. **Supabase, URL Configuration.** Set `Site URL` to the production origin, and
+   add both `https://your-domain/**` and the exact page the link should land on to
+   `Redirect URLs`. A link whose target is not on that list is silently replaced
+   with `Site URL`.
+2. **The app's own hint.** Set `VITE_AUTH_REDIRECT_URL=https://your-domain/` (see
+   `.env.example`). Without it, recovery and magic links come back to the page the
+   visitor was on, which is usually right for a single deployment and wrong for a
+   preview host that mints links other than its own.
+3. **The build.** `npm run publish` bakes the value in; the served document and the
+   bundle must be built together, which is why the build stamp is checked at boot.
+
+An origin that is missing from the allow list does not fail loudly: the link
+still signs nobody in, which looks exactly like a broken mailer. Check the
+redirect list before suspecting SMTP.
+
 | Setting | Needs to be | Why |
 | --- | --- | --- |
 | Email provider | on | both flows |
 | Allow new users to sign up | on | signup |
-| Confirm email | **on** for the shipped copy | without it, signup lands in a session immediately and the *Check your inbox* state is dead code |
+| Confirm email | **off** on this project, **on** once a sender exists | off, signup lands in a session immediately and walks through the door; on, the *Check your inbox* screen takes over and mail must actually arrive |
 | Site URL / redirect URLs | your deployed origin | the magic link must come back to the app |
 | OAuth providers | off | not implemented, nothing to misconfigure |
 
@@ -214,7 +272,7 @@ src/
     useSupabaseClient.js     one lazy client for every consumer
     useAuth.js               optional accounts: signup, signin, magic link, signout
     useRoomDoor.js           useInviteHost + useInviteGuest (knock protocol)
-    useAmbientAudio.js       Web Audio channel graph
+    useAmbientAudio.js       Web Audio channel graph, saved mixes, sleeps with the tab
     useGoals.js              queue, pinned goal, streak, log
     useTheme.js              theme + persistence
     usePrefs.js              preferences + the side effects they own
@@ -224,7 +282,8 @@ src/
     illustrations.jsx        empty-state drawings, same vocabulary
     Avatar.jsx               hashed identity pucks (contrast-checked ink)
     SessionSheet.jsx         length, live sprints, invite door
-    SettingsSheet.jsx        name, appearance, sprint rules, sound, about
+    SettingsSheet.jsx        name, appearance, sprint rules, sound, data, about
+    ShortcutSheet.jsx        the keyboard vocabulary, on `?`
     InviteLanding.jsx        guest door screen
     KnockToast.jsx           host door bell
     Onboarding.jsx           name → room → length, shown once, after the door
@@ -238,10 +297,13 @@ src/
     realtime.js              topics, tokens, host key/id, names
     identityColor.js         FNV-1a → hue, WCAG ink selection
     storage.js               namespaced, validated localStorage
+    dataTransfer.js          export, validated import, delete everything
     audioEngine.js chime.js  procedural sound
-  components/AuthScreen.jsx  the account surface, signup, signin, link sent, confirm
+  components/AuthScreen.jsx  the account surface: signup, signin, link sent, confirm, recovery
+public/sw.js                 offline shell, cache named for the build
+scripts_precompress.mjs      inline the CSS, stamp chunk imports, write brotli
   data/rooms.js              four rooms, their cast and task pools
-public/                      icon set, manifest, OG card
+public/                      icon set, manifest, OG card, service worker
 public/fonts/                Spectral + Karla, woff2, latin subset (84 KB)
 ```
 
@@ -253,6 +315,11 @@ never crash hydration.
 
 `coflow.auth` is the one key that is not ours: it is Supabase's session store,
 written only when someone signs in. Clear it and you are simply a guest again.
+
+That whole list is what Settings, Your data exports to a file, and what "Delete
+everything" removes, prefix and all: keys that are not ours, like `coflow.auth`,
+survive on purpose, because signing out of an account is a different decision from
+clearing goals.
 
 `prefs` is one object rather than five keys: one parse, one failure mode. Its
 validator coerces booleans, rejects unknown enums (a `breakRule` of
@@ -292,19 +359,73 @@ to everything. Tailwind gets two families: `font-display` and `font-ui`.
 
 ---
 
+## Load performance
+
+Measured the way a phone in a café experiences it, not the way a laptop on fibre
+does: Chromium with a 4x CPU throttle, 1.6 Mbit/s and 150 ms of latency, cache
+empty, loading the room after the door. Same script before and after, three runs,
+the middle number quoted.
+
+| | Before | After | |
+| --- | --- | --- | --- |
+| First contentful paint | 536 ms | **360 ms** | -33% |
+| DOM content loaded | 1084 ms | **949 ms** | -12% |
+| Load | 1091 ms | **954 ms** | -13% |
+| Transferred | 132 kB | **116 kB** | -12% |
+| Requests before first paint | 3 | **1** | |
+
+Four changes, in the order they mattered:
+
+1. **The stylesheet comes inside the document.** It is 47 kB of Tailwind output
+   and 7 kB on the wire, but at 150 ms of latency the round trip costs more than
+   the bytes. `npm run publish` inlines it and the render-blocking request stops
+   existing. The file stays on disk, so the single-file preview still resolves.
+2. **Brotli, precompressed at publish time.** `scripts_precompress.mjs` writes
+   `.br` next to every asset; `serve.py` prefers it when the browser offers `br`
+   and gzips on the fly for anything else. The entry bundle lands at 101 kB
+   instead of 125 kB.
+3. **Nothing is downloaded before it is asked for.** The sheets, setup and the
+   invite landing are `React.lazy` chunks that mount on the click that opens them,
+   which took 38 kB off the first download. A `Suspense` boundary around a closed
+   sheet still fetches its chunk, so each one is gated behind the same flag that
+   opens it. One module, one URL: the build stamps chunk imports with `?b=<build>`
+   too, because two URLs for `app.js` means two copies of React and a hook error
+   the moment a lazy chunk renders.
+4. **The boot guard waits for `load`.** The staleness check still asks
+   `/build.json` and still reloads a stale document once, but after the room is
+   painted rather than in the middle of the critical path. The display font is
+   preloaded; the body font is not, and arrives with the first line of text.
+
+The long pole is now the bundle itself: 101 kB of brotli, about 720 ms of it on
+this profile, which is the cost of React plus GSAP plus Supabase's realtime
+client.
+Splitting Supabase out already happened (it is a 34 ms dynamic import); the honest
+next step, if it is ever worth it, is a smaller animation layer than GSAP.
+
 ## What would come next
 
-A prioritised list lives in [`NEXT-STEPS.md`](./NEXT-STEPS.md): the sender and the
-password reset before real users, the offline shell, the data export, and the
-small handful of decisions still open.
+A prioritised list lives in [`NEXT-STEPS.md`](./NEXT-STEPS.md), kept honest as
+items land: what is left is the mail sender, the last accessibility and
+performance edges, and the handful of product decisions still open.
 
 ## Verification
 
-`npm run verify` runs six browser suites against the built app (`tests/`, ~2½ minutes):
-core flows (16), settings (22), accounts (27), security/adversarial (15),
-production/serving (23) and accessibility via axe-core (10). The last full pass was
-**113/113** on build 20261201123206; the detailed report with findings and residual
-risks is [`QA-REPORT.md`](./QA-REPORT.md).
+`npm run verify` runs seven browser suites against the built app (`tests/`, ~3
+minutes): core flows (16), settings (22), accounts (35), security/adversarial (15),
+production/serving (23), accessibility via axe-core (10) and the returning-user
+pass (26). The last full pass was **147/147, 0/7 suites failing** on build
+20261201132723; the detailed report with findings and residual risks is
+[`QA-REPORT.md`](./QA-REPORT.md). `.github/workflows/verify.yml` runs the same
+seven suites on every push, with Chromium only.
+
+The returning-user suite is the newest one and the most opinionated: it presses
+`2`, `T`, `G` and `?` rather than clicking, types `t2g` in a field to prove the
+shortcuts stand down, presses a saved mix and reads the volumes back out of
+storage, seeds three days of check-offs and asserts the week strip counts them,
+downloads the export and refuses a file from another app, imports its own file
+back, arms and cancels the delete, and finally checks the two delivery
+guarantees: the stylesheet is inlined into the document and the bundle arrives
+brotli-compressed with gzip still available behind it.
 
 Several of those checks are house rules rather than features: the production suite
 decompresses the shipped bundle and fails on a single em dash or en dash, asserts
@@ -340,7 +461,8 @@ third public visitor:
 | Sprint survives a reload | pass |
 | Rotation keeps insiders, rejects stale links | pass |
 | End returns host and guests to the public room | pass |
-| Bundle gzipped in transit (367 kB → 117 kB) | pass |
+| Bundle brotli in transit (358 kB → 101 kB), gzip behind it | pass |
+| Stylesheet inlined, no render-blocking CSS request | pass |
 | No horizontal overflow from 320 px to 1920 px | pass |
 | axe-core: 0 serious/critical violations across 7 views | pass |
 | npm audit --omit=dev: 0 vulnerabilities | pass |

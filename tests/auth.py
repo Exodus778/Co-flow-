@@ -1,4 +1,4 @@
-"""auth.py — optional accounts, without creating users in your Supabase project.
+"""auth.py, optional accounts, without creating users in your Supabase project.
 
 Two kinds of check here:
 
@@ -315,6 +315,53 @@ async def main():
             await page.locator("[data-auth-surface]").count() == 0 and invite_errors == [],
             str(invite_errors[:1]),
         )
+        await ctx.close()
+
+        # ------------------------------------------------- 8. password recovery
+        ctx, page, reset_errors = await new_page(browser)
+        await page.goto(BASE, wait_until="load")
+        await page.wait_for_timeout(1400)
+        surface = await open_auth(page)
+        # the door opens on signup; recovery belongs to the sign-in form
+        await surface.get_by_role("button", name="Sign in", exact=True).first.click()
+        await page.wait_for_timeout(500)
+        forgot = page.get_by_role("button", name="Forgot password?")
+        check("the sign-in form offers password recovery", await forgot.count() == 1, await forgot.count())
+        await forgot.click()
+        await page.wait_for_timeout(500)
+        resetting = await page.get_by_role("button", name="Send reset link").count()
+        check("requesting a reset asks for one thing: the email", resetting == 1)
+        check(
+            "the reset request hides the magic link and the divider",
+            await page.get_by_role("button", name=re.compile("Email me a sign", re.I)).count() == 0,
+            "",
+        )
+        back = page.get_by_role("button", name=re.compile("Back to sign in", re.I))
+        if await back.count():
+            await back.first.click()
+            await page.wait_for_timeout(400)
+            check(
+                "and there is a way back to signing in",
+                await page.get_by_role("button", name="Send reset link").count() == 0,
+                "",
+            )
+        await ctx.close()
+
+        # a recovery link lands on "choose a new password", with confirmation
+        ctx, page, recovery_errors = await new_page(browser)
+        await page.goto(BASE + "#access_token=recovery-test&type=recovery", wait_until="load")
+        await page.wait_for_timeout(1600)
+        asked = page.get_by_text("Choose a new password", exact=True)
+        check("a recovery link opens the set-a-password screen", await asked.count() == 1, await asked.count())
+        new_field = await page.get_by_label(re.compile("New password", re.I)).count()
+        confirm_field = await page.get_by_label(re.compile("Confirm", re.I)).count()
+        check("it asks for the password twice", new_field == 1 and confirm_field == 1, f"{new_field} / {confirm_field}")
+        check(
+            "the recovery hash is stripped so a reload cannot replay it",
+            "type=recovery" not in page.url,
+            page.url,
+        )
+        check("no console errors on the recovery pass", recovery_errors == [], str(recovery_errors[:2]))
         await ctx.close()
 
         all_errors = errors + errors2 + errors3 + errors4 + door_errors

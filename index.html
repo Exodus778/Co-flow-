@@ -9,6 +9,19 @@
       name="description"
       content="CoFlow, a calm body doubling focus room. Pomodoro sprints, procedural ambient audio and quiet company while you work."
     />
+    <!-- The room's presence channel is the only third party; warm it early. -->
+    <link rel="preconnect" href="https://iimypdimqciiyllnxpzk.supabase.co" crossorigin />
+    <link rel="dns-prefetch" href="https://iimypdimqciiyllnxpzk.supabase.co" />
+
+    <!-- The two faces the first screen actually draws with, fetched with the CSS. -->
+    <link
+      rel="preload"
+      href="/fonts/spectral-400.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <meta property="og:type" content="website" />
@@ -140,6 +153,8 @@
 
         var GUARD_KEY = 'coflow.build.guard';
 
+        /* After load: the guard is a correction, not a dependency. */
+        var start = function () {
         window
           .fetch('/build.json?t=' + Date.now(), { cache: 'no-store' })
           .then(function (response) {
@@ -169,6 +184,10 @@
           .catch(function () {
             /* offline or blocked: the page works with whatever it already has */
           });
+        };
+
+        if (document.readyState === 'complete') start();
+        else window.addEventListener('load', start, { once: true });
       })();
     </script>
 

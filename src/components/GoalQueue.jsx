@@ -146,6 +146,7 @@ export default function GoalQueue({ queue }) {
           <div className="relative min-w-0 flex-1">
             <input
               ref={inputRef}
+              data-goal-input
               type="text"
               value={draft}
               onChange={(event) => {

@@ -99,7 +99,21 @@ export default function AudioMixer({ mixer, className = '' }) {
       </div>
 
       <div ref={bodyRef} id="audio-channels" className="overflow-hidden">
-        <ul className="mt-6 space-y-5">
+        <div className="mt-5 flex flex-wrap gap-1.5" role="group" aria-label="Saved mixes">
+          {(mixer.presets ?? []).map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              onClick={() => mixer.applyPreset?.(preset.id)}
+              title={preset.hint}
+              className="rounded-full border border-line/80 px-3 py-1.5 text-[0.72rem] font-medium text-muted transition-colors duration-200 hover:border-accent/45 hover:text-ink"
+            >
+              {preset.name}
+            </button>
+          ))}
+        </div>
+
+        <ul className="mt-5 space-y-5">
           {channels.map((channel) => {
             const value = volumes[channel.id] ?? 0;
             const isOn = value > 0 && !muted;

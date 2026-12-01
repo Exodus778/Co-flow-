@@ -88,6 +88,7 @@ export function useAuth({ client } = {}) {
   );
   const [user, setUser] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [recovery, setRecovery] = useState(false);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -126,6 +127,7 @@ export function useAuth({ client } = {}) {
       // A magic link (or a confirmation link) lands back on this page and the
       // client strips the token from the URL itself; nothing to clean up here.
       if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') setBusy(false);
+      if (event === 'PASSWORD_RECOVERY') setRecovery(true);
     });
 
     return () => {
@@ -143,12 +145,31 @@ export function useAuth({ client } = {}) {
     return () => window.clearTimeout(timeout);
   }, [status]);
 
+  /*
+   * Where Supabase may send someone back to. The page it was asked from by
+   * default, which is right on any host the project allows, and overridable for
+   * a deploy whose public origin differs from the one serving the bundle.
+   */
   const redirectTo = useMemo(() => {
+    const configured = String(import.meta.env?.VITE_AUTH_REDIRECT_URL ?? '').trim();
+    if (configured) return configured;
     if (typeof window === 'undefined') return undefined;
     const url = new URL(window.location.href);
     url.search = ''; // never bounce someone back into a stale invite or debug flag
     url.hash = '';
     return url.toString();
+  }, []);
+
+  /*
+   * A recovery link can land before the listener above is attached, and it
+   * arrives as a hash. Catch it here, then strip the hash so a reload does not
+   * replay a spent token.
+   */
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (!/type=recovery/.test(window.location.hash || '')) return;
+    setRecovery(true);
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
   }, []);
 
   const requireClient = useCallback(async () => {
@@ -231,6 +252,51 @@ export function useAuth({ client } = {}) {
     [redirectTo, requireClient],
   );
 
+  /*
+   * Password recovery, in two halves. The first asks Supabase for a link (which
+   * needs a real sender, see the README). The second is what happens when that
+   * link comes back: the client has already turned the token into a session, so
+   * setting the new password is an update on the signed-in user.
+   */
+  const requestPasswordReset = useCallback(
+    async ({ email }) => {
+      setBusy(true);
+      try {
+        const instance = await requireClient();
+        if (!instance) throw new Error('Accounts are unavailable right now.');
+        const { error } = await instance.auth.resetPasswordForEmail(String(email ?? '').trim(), {
+          redirectTo,
+        });
+        if (error) throw error;
+        setBusy(false);
+        return { email: String(email ?? '').trim() };
+      } catch (error) {
+        setBusy(false);
+        throw new Error(friendlyError(error));
+      }
+    },
+    [redirectTo, requireClient],
+  );
+
+  const updatePassword = useCallback(
+    async ({ password }) => {
+      setBusy(true);
+      try {
+        const instance = await requireClient();
+        if (!instance) throw new Error('Accounts are unavailable right now.');
+        const { error } = await instance.auth.updateUser({ password: String(password ?? '') });
+        if (error) throw error;
+        setBusy(false);
+        setRecovery(false);
+        return { ok: true };
+      } catch (error) {
+        setBusy(false);
+        throw new Error(friendlyError(error));
+      }
+    },
+    [requireClient],
+  );
+
   const resendConfirmation = useCallback(
     async ({ email }) => {
       setBusy(true);
@@ -294,6 +360,10 @@ export function useAuth({ client } = {}) {
     signIn,
     sendMagicLink,
     resendConfirmation,
+    requestPasswordReset,
+    updatePassword,
+    recovery,
+    clearRecovery: () => setRecovery(false),
     signOut,
     updateDisplayName,
   };

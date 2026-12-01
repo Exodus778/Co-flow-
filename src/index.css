@@ -300,3 +300,10 @@ html[data-reduce-motion='true'] *::after {
     scroll-behavior: auto;
   }
 }
+
+/* Keep a focused field above an on-screen keyboard rather than under it. */
+input,
+select,
+textarea {
+  scroll-margin-block: 6rem;
+}

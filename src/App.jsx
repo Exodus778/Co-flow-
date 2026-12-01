@@ -12,7 +12,7 @@
  *   • the door (useRoomDoor) that hands out that topic one guest at a time
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { CheckCircle2 } from 'lucide-react';
@@ -26,12 +26,8 @@ import AudioMixer from './components/AudioMixer.jsx';
 import GoalQueue from './components/GoalQueue.jsx';
 import MobileControlBar from './components/MobileControlBar.jsx';
 import SprintSyncBanner from './components/SprintSyncBanner.jsx';
-import SessionSheet from './components/SessionSheet.jsx';
-import SettingsSheet from './components/SettingsSheet.jsx';
 import AuthScreen from './components/AuthScreen.jsx';
 import KnockToast from './components/KnockToast.jsx';
-import InviteLanding from './components/InviteLanding.jsx';
-import Onboarding from './components/Onboarding.jsx';
 import OfflineBanner from './components/OfflineBanner.jsx';
 
 import { useTheme } from './hooks/useTheme.js';
@@ -46,7 +42,33 @@ import { usePrefs } from './hooks/usePrefs.js';
 import { useAuth } from './hooks/useAuth.js';
 import { playChime, setChimeTheme } from './lib/chime.js';
 
-import { DEFAULT_ROOM_ID, getRoom } from './data/rooms.js';
+/*
+ * Everything that opens only after a decision is a separate chunk: the sheets,
+ * setup, the invite landing. They are the largest components in the app and none
+ * of them belongs in the first paint, which is the room you asked for or the
+ * account page in front of it.
+ */
+/**
+ * Mount a lazy surface the first time it is asked for, then leave it mounted.
+ * A Suspense boundary that renders a closed sheet still downloads its chunk, so
+ * the fetch has to wait for the same click the sheet does.
+ */
+function useOnceOpen(open) {
+  const [opened, setOpened] = useState(Boolean(open));
+  useEffect(() => {
+    if (open) setOpened(true);
+  }, [open]);
+  return opened;
+}
+
+const SettingsSheet = lazy(() => import('./components/SettingsSheet.jsx'));
+const ShortcutSheet = lazy(() => import('./components/ShortcutSheet.jsx'));
+const SessionSheet = lazy(() => import('./components/SessionSheet.jsx'));
+const InviteLanding = lazy(() => import('./components/InviteLanding.jsx'));
+const Onboarding = lazy(() => import('./components/Onboarding.jsx'));
+
+import { DEFAULT_ROOM_ID, ROOMS, getRoom } from './data/rooms.js';
+import { THEMES } from './themes/themes.js';
 import { STORAGE_KEYS, readStorage, writeStorage } from './lib/storage.js';
 import { sanitizeDisplayName } from './lib/sanitize.js';
 import { createGuestName, getSessionId, loadDisplayName, saveDisplayName } from './lib/realtime.js';
@@ -122,6 +144,7 @@ export default function App() {
   const [notice, setNotice] = useState(null);
   const [sessionOpen, setSessionOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   /* ------------------------------- the door -------------------------------- */
 
   /*
@@ -380,6 +403,14 @@ export default function App() {
   const realtime = useRealtimeRoom({ client, roomId, topic, identity });
   const hasRemotePeers = realtime.isLive && realtime.remotePeers.length > 0;
 
+  /* A recovery link signs the visitor in on arrival. Open the account page so
+     they land on "choose a new password" rather than a silent session. */
+  useEffect(() => {
+    if (!auth.recovery) return;
+    setAuthMode('signin');
+    setAuthOpen(true);
+  }, [auth.recovery]);
+
   /* The chime palette follows the theme: same gesture, different material. The
      first run only sets the palette, so loading the app stays silent; every
      later change answers with a short phrase in the new material. */
@@ -539,7 +570,8 @@ export default function App() {
           target.isContentEditable);
 
       if (isTyping) return;
-      if (showOnboarding || sessionOpen || settingsOpen || authOpen || inviteCode) return;
+      if (showOnboarding || sessionOpen || settingsOpen || shortcutsOpen || authOpen || inviteCode)
+        return;
       if (event.code === 'Space' && !event.metaKey && !event.ctrlKey && !event.altKey) {
         event.preventDefault();
         toggleTimer();
@@ -549,12 +581,60 @@ export default function App() {
       if (event.key === ',' && !event.metaKey && !event.ctrlKey && !event.altKey) {
         event.preventDefault();
         setSettingsOpen(true);
+        return;
+      }
+
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+
+      // 1 to 4: the rooms, in the order the header lists them.
+      if (/^[1-4]$/.test(event.key)) {
+        const room = ROOMS[Number(event.key) - 1];
+        if (room) {
+          event.preventDefault();
+          handleSelectRoom(room.id);
+        }
+        return;
+      }
+
+      // T: the next theme. Same gesture as the swatch, no menu needed.
+      if (event.key.toLowerCase() === 't') {
+        event.preventDefault();
+        const index = THEMES.findIndex((option) => option.id === theme);
+        setTheme(THEMES[(index + 1) % THEMES.length].id);
+        return;
+      }
+
+      // G: put the cursor in the goal field.
+      if (event.key.toLowerCase() === 'g') {
+        const field = document.querySelector('[data-goal-input]');
+        if (field) {
+          event.preventDefault();
+          field.focus();
+        }
+        return;
+      }
+
+      // ?: the whole vocabulary, in one place.
+      if (event.key === '?') {
+        event.preventDefault();
+        setShortcutsOpen(true);
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [toggleTimer, showOnboarding, sessionOpen, settingsOpen, authOpen, inviteCode]);
+  }, [
+    toggleTimer,
+    showOnboarding,
+    sessionOpen,
+    settingsOpen,
+    shortcutsOpen,
+    authOpen,
+    inviteCode,
+    handleSelectRoom,
+    theme,
+    setTheme,
+  ]);
 
   /* A tiny, opt-in debug surface: `?debug=1` exposes transport state for tests. */
   useEffect(() => {
@@ -572,6 +652,13 @@ export default function App() {
   });
 
   const landingVisible = Boolean(parsedInvite) && !guestSession && guest.state !== 'admitted';
+
+  /* Lazy surfaces stay unmounted until something asks for them. */
+  const settingsMounted = useOnceOpen(settingsOpen);
+  const sessionMounted = useOnceOpen(sessionOpen);
+  const shortcutsMounted = useOnceOpen(shortcutsOpen);
+  const onboardingMounted = useOnceOpen(showOnboarding && doorAnswered);
+  const landingMounted = useOnceOpen(landingVisible);
 
   return (
     <div className="min-h-dvh">
@@ -633,6 +720,7 @@ export default function App() {
                 activeGoal={goals.activeGoal}
                 streakCount={goals.streakCount}
                 completedToday={goals.completedToday}
+                log={goals.log}
                 openCount={goals.pendingGoals.length}
                 onComplete={goals.completeGoal}
                 onUnpin={() => goals.setActiveGoal(null)}
@@ -684,43 +772,48 @@ export default function App() {
 
       <MobileControlBar timer={timer} />
 
-      <SessionSheet
-        open={sessionOpen}
-        onClose={() => setSessionOpen(false)}
-        timer={timer}
-        room={room}
-        realtime={realtime}
-        door={host}
-        displayName={displayName}
-        onFollowSprint={followSprint}
-        onNotice={setNotice}
-      />
+      <Suspense fallback={null}>
+        {sessionMounted ? (
+          <SessionSheet
+          open={sessionOpen}
+          onClose={() => setSessionOpen(false)}
+          timer={timer}
+          room={room}
+          realtime={realtime}
+          door={host}
+          displayName={displayName}
+          onFollowSprint={followSprint}
+          onNotice={setNotice}
+        />
+        ) : null}
 
-      <SettingsSheet
-        open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        name={displayName}
-        onRename={handleRename}
-        avatarId={sessionId}
-        theme={theme}
-        onThemeChange={setTheme}
-        timer={timer}
-        prefs={preferences.prefs}
-        setPref={preferences.setPref}
-        resetSection={preferences.resetSection}
-        systemReducedMotion={preferences.systemReducedMotion}
-        mixer={mixer}
-        buildId={buildId}
-        auth={auth}
-        onOpenAuth={openAuth}
-      />
-
-
+        {settingsMounted ? (
+        <SettingsSheet
+          open={settingsOpen}
+          onClose={() => setSettingsOpen(false)}
+          name={displayName}
+          onRename={handleRename}
+          avatarId={sessionId}
+          theme={theme}
+          onThemeChange={setTheme}
+          timer={timer}
+          prefs={preferences.prefs}
+          setPref={preferences.setPref}
+          resetSection={preferences.resetSection}
+          systemReducedMotion={preferences.systemReducedMotion}
+          mixer={mixer}
+          buildId={buildId}
+          auth={auth}
+          onOpenAuth={openAuth}
+        />
+        ) : null}
+      </Suspense>
       </div>
 
       <AuthScreen
         open={authOpen}
         landing={!doorAnswered}
+        recovery={auth.recovery}
         initialMode={authMode}
         onClose={closeAuth}
         auth={auth}
@@ -729,25 +822,37 @@ export default function App() {
         onThemeChange={setTheme}
       />
 
+      {shortcutsMounted ? (
+        <Suspense fallback={null}>
+          <ShortcutSheet open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+        </Suspense>
+      ) : null}
+
       <KnockToast knocks={host.knocks} onAccept={host.accept} onDecline={host.decline} />
 
-      <Onboarding
-        open={showOnboarding && doorAnswered}
-        initialName={displayName}
-        initialRoomId={roomId}
-        initialMinutes={timer.mode.minutes}
-        onComplete={finishOnboarding}
-        onSkip={skipOnboarding}
-      />
+      {onboardingMounted ? (
+        <Suspense fallback={null}>
+          <Onboarding
+            open={showOnboarding && doorAnswered}
+            initialName={displayName}
+            initialRoomId={roomId}
+            initialMinutes={timer.mode.minutes}
+            onComplete={finishOnboarding}
+            onSkip={skipOnboarding}
+          />
+        </Suspense>
+      ) : null}
 
-      {landingVisible && parsedInvite ? (
-        <InviteLanding
-          parsed={parsedInvite}
-          state={guest.state}
-          displayName={displayName}
-          onRequest={(payload) => guest.requestJoin(payload)}
-          onDismiss={dismissInvite}
-        />
+      {landingMounted && landingVisible && parsedInvite ? (
+        <Suspense fallback={null}>
+          <InviteLanding
+            parsed={parsedInvite}
+            state={guest.state}
+            displayName={displayName}
+            onRequest={(payload) => guest.requestJoin(payload)}
+            onDismiss={dismissInvite}
+          />
+        </Suspense>
       ) : null}
 
       {/* Completion toast */}

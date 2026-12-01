@@ -17,7 +17,7 @@ import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { ArrowRight, Eye, EyeOff, Mail, MailCheck, X } from 'lucide-react';
 import { MIN_PASSWORD_LENGTH, passwordStrength } from '../hooks/useAuth.js';
-import { BrandMark } from './icons/index.jsx';
+import { BrandMark, KeyGlyph } from './icons/index.jsx';
 import { ThemeDropdown } from './ThemeSwitcher.jsx';
 import { NAME_MAX_LENGTH } from '../lib/sanitize.js';
 
@@ -81,6 +81,7 @@ function LineField({ id, label, children, strength }) {
 export default function AuthScreen({
   landing = false,
   open,
+  recovery = false,
   initialMode = 'signup',
   onClose,
   auth,
@@ -93,11 +94,13 @@ export default function AuthScreen({
   const [name, setName] = useState(displayName ?? '');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   /* idle | submitting | confirm | link-sent */
   const [phase, setPhase] = useState('idle');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [settingPassword, setSettingPassword] = useState(recovery);
   const [resendIn, setResendIn] = useState(0);
   const [resendNote, setResendNote] = useState('');
 
@@ -108,6 +111,11 @@ export default function AuthScreen({
     const timeout = window.setTimeout(() => setResendIn((value) => Math.max(0, value - 1)), 1000);
     return () => window.clearTimeout(timeout);
   }, [resendIn]);
+
+  /* A recovery link drops the visitor into "choose a new password" and nothing else. */
+  useEffect(() => {
+    if (recovery) setSettingPassword(true);
+  }, [recovery]);
 
   const scopeRef = useRef(null);
   const emailRef = useRef(null);
@@ -221,7 +229,9 @@ export default function AuthScreen({
   const canSubmit =
     phase !== 'submitting' &&
     EMAIL_PATTERN.test(email.trim()) &&
-    (mode === 'signin' || (password.length >= MIN_PASSWORD_LENGTH && name.trim().length > 0));
+    (phase === 'reset-request' ||
+      mode === 'signin' ||
+      (password.length >= MIN_PASSWORD_LENGTH && name.trim().length > 0));
 
   const switchMode = (next) => {
     setMode(next);
@@ -247,6 +257,18 @@ export default function AuthScreen({
     }
 
     setPhase('submitting');
+
+    if (phase === 'reset-request') {
+      try {
+        await auth.requestPasswordReset({ email });
+        setPhase('reset-sent');
+      } catch (problem) {
+        setPhase('idle');
+        setError(problem.message ?? 'That did not go through. Try again.');
+      }
+      return;
+    }
+
     try {
       if (mode === 'signup') {
         const result = await auth.signUp({ email, password, name });
@@ -288,6 +310,30 @@ export default function AuthScreen({
     } catch (problem) {
       setPhase('idle');
       setError(problem.message ?? 'We couldn’t send that link.');
+    }
+  };
+
+  /* Save the new password the recovery link earned. */
+  const submitPassword = async (event) => {
+    event?.preventDefault?.();
+    setError('');
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      setError(`Passwords need at least ${MIN_PASSWORD_LENGTH} characters.`);
+      passwordRef.current?.focus();
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError('Those two do not match yet.');
+      return;
+    }
+    setPhase('submitting');
+    try {
+      await auth.updatePassword({ password });
+      setPhase('idle');
+      onClose();
+    } catch (problem) {
+      setPhase('idle');
+      setError(problem.message ?? 'That did not go through. Try again.');
     }
   };
 
@@ -415,7 +461,113 @@ export default function AuthScreen({
               {copy.sub}
             </p>
 
-            {phase === 'confirm' ? (
+            {settingPassword ? (
+              /* Arrived from a recovery link: one job, choose a new password. */
+              <form onSubmit={submitPassword} className="mt-7 text-left sm:mt-8" noValidate>
+                <p className="mb-5 flex items-center gap-2 text-[0.88rem] font-bold text-ink">
+                  <KeyGlyph className="h-4 w-4 text-accent" />
+                  Choose a new password
+                </p>
+                <div className="space-y-5 sm:space-y-6">
+                  <LineField
+                    id={`${idPrefix}-new-password`}
+                    label="New password"
+                    strength={<StrengthTicks password={password} />}
+                  >
+                    <input
+                      ref={passwordRef}
+                      id={`${idPrefix}-new-password`}
+                      type={showPassword ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                      placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
+                      className={inputClass}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((value) => !value)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      aria-pressed={showPassword}
+                      className="absolute right-0 top-0 grid h-12 w-9 place-items-center text-muted transition-colors hover:text-ink"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <Eye className="h-4 w-4" aria-hidden="true" />
+                      )}
+                    </button>
+                  </LineField>
+
+                  <LineField id={`${idPrefix}-confirm-password`} label="Confirm password">
+                    <input
+                      id={`${idPrefix}-confirm-password`}
+                      type={showPassword ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      value={confirmPassword}
+                      onChange={(event) => setConfirmPassword(event.target.value)}
+                      placeholder="Same password"
+                      className={inputClass}
+                    />
+                  </LineField>
+                </div>
+
+                <div aria-live="polite" className="min-h-[1.4rem] pt-3">
+                  {error ? (
+                    <p role="alert" className="text-[0.8rem] font-bold text-accent2">
+                      {error}
+                    </p>
+                  ) : null}
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={phase === 'submitting' || password.length < MIN_PASSWORD_LENGTH}
+                  className="mt-1 flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-ink text-[0.86rem] font-bold tracking-[0.005em] text-canvas transition-opacity duration-200 hover:opacity-90 disabled:bg-line/70 disabled:text-muted"
+                >
+                  {phase === 'submitting' ? 'One moment…' : 'Save and go in'}
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSettingPassword(false);
+                    setError('');
+                    setPassword('');
+                    setConfirmPassword('');
+                    onClose();
+                  }}
+                  className="mt-4 w-full text-center text-[0.8rem] text-muted underline decoration-line underline-offset-4 transition-colors hover:text-ink"
+                >
+                  Not now
+                </button>
+              </form>
+            ) : phase === 'reset-sent' ? (
+              <div role="status" className="mt-8 border-t border-line/80 pt-6 text-left">
+                <p className="flex items-center gap-2 text-[0.88rem] font-bold text-ink">
+                  <MailCheck className="h-4 w-4 text-accent" aria-hidden="true" />
+                  Link on its way
+                </p>
+                <p className="mt-2 text-[0.83rem] leading-relaxed text-muted">
+                  We sent a reset link to <span className="text-ink">{email}</span>. Open it in this
+                  browser, then choose a new password.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPhase('idle');
+                    setMode('signin');
+                  }}
+                  className="mt-4 text-[0.82rem] font-bold text-accent underline decoration-accent/40 underline-offset-4"
+                >
+                  Back to sign in
+                </button>
+                <p className="mt-3 text-[0.72rem] text-muted">
+                  Nothing after a minute? Look in spam first, then ask again from the sign-in screen.
+                </p>
+              </div>
+            ) : phase === 'confirm' ? (
               <div role="status" className="mt-8 border-t border-line/80 pt-6 text-left">
                 <p className="flex items-center gap-2 text-[0.88rem] font-bold text-ink">
                   <MailCheck className="h-4 w-4 text-accent" aria-hidden="true" />
@@ -502,6 +654,7 @@ export default function AuthScreen({
                     />
                   </LineField>
 
+                  {phase === 'reset-request' ? null : (
                   <LineField
                     id={`${idPrefix}-password`}
                     label="Password"
@@ -534,6 +687,7 @@ export default function AuthScreen({
                       )}
                     </button>
                   </LineField>
+                  )}
                   {mode === 'signup' ? (
                     <span className="sr-only" aria-live="polite">
                       {password.length > 0 ? `Password strength: ${strength.label}` : ''}
@@ -556,7 +710,11 @@ export default function AuthScreen({
                   disabled={!canSubmit}
                   className="mt-1 flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-ink text-[0.86rem] font-bold tracking-[0.005em] text-canvas transition-opacity duration-200 hover:opacity-90 disabled:bg-line/70 disabled:text-muted"
                 >
-                  {phase === 'submitting' ? 'One moment…' : copy.cta}
+                  {phase === 'submitting'
+                    ? 'One moment…'
+                    : phase === 'reset-request'
+                      ? 'Send reset link'
+                      : copy.cta}
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </button>
 
@@ -574,6 +732,20 @@ export default function AuthScreen({
                     </>
                   ) : (
                     <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPhase('reset-request');
+                          setError('');
+                          setNotice('');
+                        }}
+                        className="mr-1.5 font-medium text-muted underline decoration-line/80 underline-offset-4 transition-colors hover:text-ink"
+                      >
+                        Forgot password?
+                      </button>
+                      <span className="mr-1.5 text-line" aria-hidden="true">
+                        ·
+                      </span>
                       New here?{' '}
                       <button
                         type="button"
@@ -586,24 +758,42 @@ export default function AuthScreen({
                   )}
                 </p>
 
-                <div className="mt-5 flex items-center gap-4">
-                  <span className="h-px flex-1 bg-line/70" aria-hidden="true" />
-                  <span className="text-[0.6rem] font-bold uppercase tracking-[0.18em] text-muted">or</span>
-                  <span className="h-px flex-1 bg-line/70" aria-hidden="true" />
-                </div>
+                {phase === 'reset-request' ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPhase('idle');
+                      setError('');
+                    }}
+                    className="mt-4 h-11 w-full text-center text-[0.84rem] font-medium text-muted underline decoration-line/80 underline-offset-4 transition-colors hover:text-ink"
+                  >
+                    Back to sign in
+                  </button>
+                ) : (
+                  <>
+                    <div className="mt-5 flex items-center gap-4">
+                      <span className="h-px flex-1 bg-line/70" aria-hidden="true" />
+                      <span className="text-[0.6rem] font-bold uppercase tracking-[0.18em] text-muted">
+                        or
+                      </span>
+                      <span className="h-px flex-1 bg-line/70" aria-hidden="true" />
+                    </div>
 
-                <button
-                  type="button"
-                  onClick={magicLink}
-                  disabled={phase === 'submitting'}
-                  className="mt-4 flex h-11 w-full items-center justify-center gap-2 text-[0.84rem] font-bold text-ink underline decoration-line underline-offset-4 transition-colors hover:decoration-accent disabled:opacity-40"
-                >
-                  <Mail className="h-4 w-4" aria-hidden="true" />
-                  Email me a sign in link instead
-                </button>
+                    <button
+                      type="button"
+                      onClick={magicLink}
+                      disabled={phase === 'submitting'}
+                      className="mt-4 flex h-11 w-full items-center justify-center gap-2 text-[0.84rem] font-bold text-ink underline decoration-line underline-offset-4 transition-colors hover:decoration-accent disabled:opacity-40"
+                    >
+                      <Mail className="h-4 w-4" aria-hidden="true" />
+                      Email me a sign in link instead
+                    </button>
+                  </>
+                )}
 
                 <p className="mt-5 text-[0.72rem] leading-[1.65] text-muted">
-                  We keep your email and your name. Nothing else leaves this browser.
+                  We keep your email and your name. Goals, streak and ambience stay on this
+                  device, even after you sign in.
                 </p>
 
                 <div className={`border-t border-line/70 pt-4 text-center ${landing ? 'mt-5' : 'mt-7 pt-5'}`}>

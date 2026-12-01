@@ -5,7 +5,7 @@
  * the streak. The streak number itself gets its own GSAP pop whenever it grows.
  */
 
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { Check, X } from 'lucide-react';
@@ -18,6 +18,7 @@ export default function ActiveGoalSpotlight({
   streakCount,
   completedToday,
   openCount,
+  log = [],
   onComplete,
   onUnpin,
 }) {
@@ -52,6 +53,37 @@ export default function ActiveGoalSpotlight({
     },
     { dependencies: [streakCount], scope: scopeRef },
   );
+
+  /*
+   * Seven days of check-offs, oldest first. The streak says "how long", which is
+   * a claim; this says "how it has actually gone", which is information. Local
+   * midnight is the boundary, the same one the streak uses.
+   */
+  const week = useMemo(() => {
+    const days = [];
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    for (let offset = 6; offset >= 0; offset -= 1) {
+      const day = new Date(start);
+      day.setDate(day.getDate() - offset);
+      const end = new Date(day);
+      end.setDate(end.getDate() + 1);
+      const count = log.filter((entry) => {
+        const at = new Date(entry.completedAt);
+        return at >= day && at < end;
+      }).length;
+      days.push({
+        key: day.toISOString().slice(0, 10),
+        initial: day.toLocaleDateString(undefined, { weekday: 'narrow' }),
+        label: day.toLocaleDateString(undefined, { weekday: 'long' }),
+        count,
+      });
+    }
+    return days;
+  }, [log]);
+
+  const weekTotal = week.reduce((sum, day) => sum + day.count, 0);
+  const peak = Math.max(1, ...week.map((day) => day.count));
 
   /* One-shot celebration when the user completes from the spotlight. */
   const celebrate = () => {
@@ -113,6 +145,42 @@ export default function ActiveGoalSpotlight({
             </p>
           </div>
         </div>
+      </div>
+
+      <div className="relative mt-5 flex items-end gap-2.5 border-t border-line/60 pt-4">
+        <span className="mb-0.5 shrink-0 text-[0.6rem] font-semibold uppercase tracking-[0.14em] text-muted">
+          This week
+        </span>
+        <div
+          className="flex flex-1 items-end justify-between gap-1.5"
+          role="img"
+          aria-label={`Last seven days: ${week
+            .map((day) => `${day.label} ${day.count}`)
+            .join(', ')}. ${weekTotal} in total.`}
+        >
+          {week.map((day) => (
+            <span key={day.key} className="flex flex-1 flex-col items-center gap-1">
+              <span
+                aria-hidden="true"
+                className={`w-full rounded-t-[3px] transition-all duration-300 ${
+                  day.count > 0 ? 'bg-accent/70' : 'bg-line/70'
+                }`}
+                style={{ height: `${6 + (day.count / peak) * 22}px` }}
+              />
+              <span
+                aria-hidden="true"
+                className={`text-[0.58rem] font-semibold uppercase ${
+                  day.count > 0 ? 'text-ink' : 'text-muted/70'
+                }`}
+              >
+                {day.initial}
+              </span>
+            </span>
+          ))}
+        </div>
+        <span className="mb-0.5 shrink-0 text-[0.66rem] tabular-nums text-muted">
+          <span className="text-ink">{weekTotal}</span> done
+        </span>
       </div>
 
       <div className="relative mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line/60 pt-3.5">

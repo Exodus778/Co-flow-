@@ -97,12 +97,31 @@ class CoFlowHandler(SimpleHTTPRequestHandler):
         ):
             content_type += "; charset=utf-8"
 
+        accepts = self.headers.get("Accept-Encoding", "").lower()
         body = data
         encoding = None
+
+        # A .br file beside the asset, written at publish time, is the cheapest
+        # win available: brotli lands most of a second ahead of gzip on this
+        # bundle and costs the server nothing but a read.
+        brotli_path = f"{target}.br"
         if (
             len(data) >= COMPRESS_MIN_BYTES
             and content_type.startswith(COMPRESSIBLE)
-            and "gzip" in self.headers.get("Accept-Encoding", "").lower()
+            and "br" in accepts
+            and os.path.exists(brotli_path)
+        ):
+            try:
+                with open(brotli_path, "rb") as handle:
+                    body = handle.read()
+                encoding = "br"
+            except OSError:
+                body, encoding = data, None
+
+        if encoding is None and (
+            len(data) >= COMPRESS_MIN_BYTES
+            and content_type.startswith(COMPRESSIBLE)
+            and "gzip" in accepts
         ):
             body = gzip.compress(data, 6)
             encoding = "gzip"

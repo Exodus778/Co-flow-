@@ -8,16 +8,21 @@
  * which cues make a sound, and less motion.
  *
  * Every change writes immediately; there is no Save button to forget. Each
- * section carries its own Reset, and nothing here is destructive: clearing local
- * data is a separate decision that this version deliberately doesn't make.
+ * section carries its own Reset. The Data section is the one place that can
+ * destroy anything, so it also offers the way out first: export what this
+ * browser holds as a file, and only then a delete that asks twice.
  */
 
 import { useEffect, useId, useRef, useState } from 'react';
 import {
   AlarmClock,
+  Database,
+  Download,
   Info,
   Palette,
   RotateCcw,
+  Trash2,
+  Upload,
   UserRound,
   Volume2,
 } from 'lucide-react';
@@ -27,6 +32,12 @@ import ThemeSwitcher from './ThemeSwitcher.jsx';
 import { DURATION_PRESETS, MAX_MINUTES, MIN_MINUTES } from '../hooks/usePomodoro.js';
 import { derivedBreakMinutes } from '../lib/prefs.js';
 import { NAME_MAX_LENGTH, sanitizeDisplayName } from '../lib/sanitize.js';
+import {
+  applyImport,
+  clearAllData,
+  downloadExport,
+  parseImport,
+} from '../lib/dataTransfer.js';
 
 /* ------------------------------- primitives ------------------------------- */
 
@@ -165,6 +176,9 @@ export default function SettingsSheet({
   const [breakDraft, setBreakDraft] = useState(String(timer.durations.short ?? 5));
   const [lengthDraft, setLengthDraft] = useState(String(timer.mode.minutes));
   const nameRef = useRef(null);
+  const fileRef = useRef(null);
+  const [dataNote, setDataNote] = useState('');
+  const [deleteArmed, setDeleteArmed] = useState(false);
 
   /* Re-sync the drafts whenever the sheet is opened, so a change made elsewhere
      (onboarding, the session sheet) is never shown stale here. */
@@ -506,6 +520,110 @@ export default function SettingsSheet({
               onChange={() => mixer?.toggleMute?.()}
             />
           </Row>
+        </Section>
+
+        {/* -------------------------------- Data ------------------------------- */}
+        <Section
+          icon={Database}
+          title="Your data"
+          description="Everything this browser holds, out as a file, and the way back in."
+        >
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setDataNote(
+                  downloadExport()
+                    ? 'Exported. The file is in your downloads.'
+                    : 'This browser blocked the download.',
+                );
+              }}
+              className="flex h-10 items-center gap-2 rounded-full border border-line/80 px-3.5 text-[0.76rem] font-semibold text-ink transition-colors hover:border-accent/50"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              Export
+            </button>
+
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              className="flex h-10 items-center gap-2 rounded-full border border-line/80 px-3.5 text-[0.76rem] font-semibold text-ink transition-colors hover:border-accent/50"
+            >
+              <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+              Import
+            </button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="application/json,.json"
+              className="sr-only"
+              aria-label="Choose a CoFlow export file"
+              onChange={async (event) => {
+                const file = event.target.files?.[0];
+                event.target.value = '';
+                if (!file) return;
+                const text = await file.text().catch(() => '');
+                const result = parseImport(text);
+                if (!result.ok) {
+                  setDataNote(result.reason);
+                  return;
+                }
+                const written = applyImport(result.data);
+                setDataNote(
+                  written > 0
+                    ? `Imported ${written} key${written === 1 ? '' : 's'}. Reloading.`
+                    : 'Nothing in that file matched this app.',
+                );
+                if (written > 0) window.setTimeout(() => window.location.reload(), 700);
+              }}
+            />
+          </div>
+
+          <p className="text-[0.68rem] leading-relaxed text-muted">
+            The file carries your name, theme, sprint lengths, goals, streak, ambience levels and
+            preferences. It never contains a password or an account session.
+          </p>
+
+          {dataNote ? (
+            <p role="status" className="text-[0.72rem] font-medium text-ink">
+              {dataNote}
+            </p>
+          ) : null}
+
+          <div className="flex flex-wrap items-center gap-2 border-t border-line/60 pt-3">
+            <button
+              type="button"
+              onClick={() => {
+                if (!deleteArmed) {
+                  setDeleteArmed(true);
+                  setDataNote('Press delete again to wipe this browser. Export first if unsure.');
+                  return;
+                }
+                clearAllData();
+                window.location.reload();
+              }}
+              className={`flex h-10 items-center gap-2 rounded-full border px-3.5 text-[0.76rem] font-semibold transition-colors ${
+                deleteArmed
+                  ? 'border-accent2/60 bg-accent2/10 text-accent2'
+                  : 'border-line/80 text-muted hover:text-ink'
+              }`}
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              {deleteArmed ? 'Delete everything, now' : 'Delete everything'}
+            </button>
+            {deleteArmed ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteArmed(false);
+                  setDataNote('');
+                }}
+                className="text-[0.72rem] font-medium text-muted underline decoration-line underline-offset-4 hover:text-ink"
+              >
+                Keep it
+              </button>
+            ) : null}
+          </div>
         </Section>
 
         {/* ------------------------------- About ------------------------------ */}
