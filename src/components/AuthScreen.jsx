@@ -294,8 +294,12 @@ export default function AuthScreen({
           className="pointer-events-none fixed inset-0 bg-[linear-gradient(180deg,transparent_55%,rgb(var(--c-canvas)/0.65)_100%)]"
         />
 
-        <div className="relative flex items-center justify-between px-5 py-4 sm:px-8 sm:py-5">
-          <div className="flex items-center gap-2.5">
+        <div className="relative grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 py-3.5 sm:px-8 sm:py-4">
+          <div className="justify-self-start">
+            <ThemeSwitcher theme={theme} onChange={onThemeChange} compact />
+          </div>
+
+          <div className="flex items-center justify-center gap-2.5 justify-self-center">
             <span
               className="grid h-9 w-9 place-items-center rounded-[0.6rem] border border-line/80 bg-surface/60 text-ink"
               aria-hidden="true"
@@ -303,11 +307,12 @@ export default function AuthScreen({
               <BrandMark className="h-[1.1rem] w-[1.1rem]" />
             </span>
             <span className="text-[0.92rem] font-bold tracking-[-0.01em] text-ink">CoFlow</span>
-            <span className="text-[0.58rem] font-bold uppercase tracking-[0.16em] text-muted">beta</span>
+            <span className="hidden text-[0.58rem] font-bold uppercase tracking-[0.16em] text-muted sm:inline">
+              beta
+            </span>
           </div>
 
-          <div className="flex items-center gap-2">
-            <ThemeSwitcher theme={theme} onChange={onThemeChange} compact />
+          <div className="justify-self-end">
             <button
               type="button"
               onClick={onClose}
@@ -319,8 +324,8 @@ export default function AuthScreen({
           </div>
         </div>
 
-        <div className="relative flex flex-1 flex-col items-center justify-center px-5 pb-4 pt-1 sm:px-8 sm:pb-6">
-          <div className="w-full max-w-[27rem] text-center">
+        <div className="relative flex flex-1 flex-col items-center justify-center px-5 pb-3 pt-0 sm:px-8 sm:pb-4">
+          <div className="w-full max-w-[28rem] text-center">
             <p
               data-auth-anim
               className="text-[0.6rem] font-bold uppercase tracking-[0.2em] text-muted"
@@ -384,8 +389,8 @@ export default function AuthScreen({
                 </button>
               </div>
             ) : (
-              <form onSubmit={submit} className="mt-5 text-left" noValidate>
-                <div className="space-y-3.5 sm:space-y-4">
+              <form onSubmit={submit} className="mt-7 text-left sm:mt-8" noValidate>
+                <div className="space-y-5 sm:space-y-6">
                   {mode === 'signup' ? (
                     <LineField id="auth-name" label="What should we call you">
                       <input
@@ -458,7 +463,7 @@ export default function AuthScreen({
                   ) : null}
                 </div>
 
-                <div aria-live="polite" className="min-h-[1.4rem] pt-2">
+                <div aria-live="polite" className="min-h-[1.4rem] pt-3">
                   {error ? (
                     <p role="alert" className="text-[0.8rem] font-bold text-accent2">
                       {error}
@@ -477,7 +482,7 @@ export default function AuthScreen({
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </button>
 
-                <p className="mt-3.5 text-center text-[0.82rem] text-muted">
+                <p className="mt-5 text-center text-[0.82rem] text-muted">
                   {mode === 'signup' ? (
                     <>
                       Already have a seat?{' '}
@@ -523,7 +528,7 @@ export default function AuthScreen({
                   We keep your email and your name. Nothing else leaves this browser.
                 </p>
 
-                <div className="mt-5 border-t border-line/70 pt-4 text-center">
+                <div className="mt-6 border-t border-line/70 pt-4 text-center">
                   <button
                     type="button"
                     onClick={onClose}
