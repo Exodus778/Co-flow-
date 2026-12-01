@@ -347,22 +347,149 @@ async def main():
             )
         await ctx.close()
 
-        # a recovery link lands on "choose a new password", with confirmation
-        ctx, page, recovery_errors = await new_page(browser)
-        await page.goto(BASE + "#access_token=recovery-test&type=recovery", wait_until="load")
-        await page.wait_for_timeout(1600)
+        # -------------------------------- 9. the reset link itself
+        #
+        # Two shapes arrive from Supabase, and only one of them says what it is:
+        #   implicit  #access_token=...&type=recovery
+        #   pkce      ?code=<uuid>   (the type does not survive the redirect)
+        # The PKCE case can only be recognised by the intent this browser wrote
+        # when it asked for the mail, so that is what these checks exercise.
+
+        def recovery_session():
+            return {
+                "access_token": "stub.header.payload",
+                "token_type": "bearer",
+                "expires_in": 3600,
+                "expires_at": 9999999999,
+                "refresh_token": "stub-refresh",
+                "user": {
+                    "id": "11111111-1111-1111-1111-111111111111",
+                    "aud": "authenticated",
+                    "email": "ada@example.com",
+                    "created_at": "2026-01-01T00:00:00Z",
+                    "user_metadata": {"display_name": "Ada"},
+                },
+            }
+
+        async def seeded_page(script):
+            ctx = await browser.new_context(viewport={"width": 1440, "height": 950})
+            await ctx.add_init_script(
+                "localStorage.setItem('coflow.v1:door','guest');"
+                "localStorage.setItem('coflow.v1:onboarded','true');" + script
+            )
+            page = await ctx.new_page()
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            return ctx, page, errors
+
+        # PKCE, with the intent marker a real visit would have written
+        ctx, page, pkce_errors = await seeded_page(
+            "localStorage.setItem('coflow.v1:resetIntent', String(Date.now()));"
+            # auth-js keeps its PKCE verifier here; without one the exchange is
+            # refused before it ever leaves the browser.
+            "localStorage.setItem('coflow.auth-code-verifier', JSON.stringify('test-verifier'));"
+        )
+        exchanged = []
+
+        async def stub_token(route):
+            exchanged.append(route.request.post_data or "")
+            await route.fulfill(
+                status=200, content_type="application/json", body=json.dumps(recovery_session())
+            )
+
+        await page.route("**/auth/v1/token*", stub_token)
+        await page.goto(BASE + "?code=test-recovery-code", wait_until="load")
+        await page.wait_for_timeout(2200)
         asked = page.get_by_text("Choose a new password", exact=True)
-        check("a recovery link opens the set-a-password screen", await asked.count() == 1, await asked.count())
+        check("a reset link opens the set-a-password screen", await asked.count() == 1, await asked.count())
         new_field = await page.get_by_label(re.compile("New password", re.I)).count()
         confirm_field = await page.get_by_label(re.compile("Confirm", re.I)).count()
         check("it asks for the password twice", new_field == 1 and confirm_field == 1, f"{new_field} / {confirm_field}")
+        check("it trades the code for a session before asking", bool(exchanged), exchanged[:1])
         check(
-            "the recovery hash is stripped so a reload cannot replay it",
-            "type=recovery" not in page.url,
+            "the code is taken out of the address bar",
+            "code=" not in page.url and "type=recovery" not in page.url,
             page.url,
         )
-        check("no console errors on the recovery pass", recovery_errors == [], str(recovery_errors[:2]))
+        check("no page errors on the recovery pass", pkce_errors == [], str(pkce_errors[:2]))
         await ctx.close()
+
+        # the same ?code= without a reset behind it is a magic link, not a reset
+        ctx, page, magic_errors = await seeded_page("")
+        await page.goto(BASE + "?code=test-magic-link", wait_until="load")
+        await page.wait_for_timeout(2000)
+        claimed = await page.evaluate("window.__coflowRecovery ?? 'unset'")
+        check(
+            "a magic link is not mistaken for a password reset",
+            claimed == "unset"
+            and await page.get_by_text("Choose a new password", exact=True).count() == 0
+            and await page.get_by_text("That link did not work", exact=True).count() == 0,
+            claimed,
+        )
+        await ctx.close()
+
+        # a link that cannot be used says so, and offers the way round it
+        ctx, page, broken_errors = await seeded_page("")
+        await page.goto(
+            BASE + "#access_token=damaged&refresh_token=damaged&type=recovery", wait_until="load"
+        )
+        await page.wait_for_timeout(2200)
+        failed = page.get_by_text("That link did not work", exact=True)
+        check("an unusable reset link explains itself", await failed.count() == 1, await failed.count())
+        check(
+            "and offers a new link instead of a dead end",
+            await page.get_by_role("button", name="Send a new link").count() == 1,
+            "",
+        )
+        check(
+            "the spent token never lingers in the URL",
+            "access_token" not in page.url,
+            page.url,
+        )
+        check("no page errors on the broken-link pass", broken_errors == [], str(broken_errors[:2]))
+        await ctx.close()
+
+        # a refused send keeps the reset form, with the reason in it
+        ctx, page, limit_errors = await seeded_page("")
+        await page.goto(BASE, wait_until="load")
+        await page.wait_for_timeout(1400)
+        surface = await open_auth(page)
+        await surface.get_by_role("button", name="Sign in", exact=True).first.click()
+        await page.wait_for_timeout(400)
+        await page.get_by_role("button", name="Forgot password?").click()
+        await page.wait_for_timeout(400)
+
+        async def stub_limited(route):
+            await route.fulfill(
+                status=429,
+                content_type="application/json",
+                body=json.dumps(
+                    {
+                        "code": 429,
+                        "error_code": "over_email_send_rate_limit",
+                        "msg": "email rate limit exceeded",
+                    }
+                ),
+            )
+
+        await page.route("**/auth/v1/recover*", stub_limited)
+        await page.get_by_label(re.compile("^Email$", re.I)).fill("ada@example.com")
+        await page.get_by_role("button", name="Send reset link").click()
+        await page.wait_for_timeout(1200)
+        refusal = await page.get_by_role("alert").inner_text()
+        check(
+            "a refused reset keeps the form and names the limit",
+            "mail limit" in refusal,
+            refusal,
+        )
+        check(
+            "and the button is still there to try again",
+            await page.get_by_role("button", name="Send reset link").count() == 1,
+            "",
+        )
+        check("no page errors on the limited-send pass", limit_errors == [], str(limit_errors[:2]))
+        await ctx.close()
+
 
         all_errors = errors + errors2 + errors3 + errors4 + door_errors
         check("no console errors across the auth pass", all_errors == [], str(all_errors[:3]))

@@ -404,12 +404,13 @@ export default function App() {
   const hasRemotePeers = realtime.isLive && realtime.remotePeers.length > 0;
 
   /* A recovery link signs the visitor in on arrival. Open the account page so
-     they land on "choose a new password" rather than a silent session. */
+     they land on "choose a new password" rather than a silent session. A link
+     that did not work opens the same page, to say why. */
   useEffect(() => {
-    if (!auth.recovery) return;
+    if (!auth.recovery && !auth.recoveryProblem) return;
     setAuthMode('signin');
     setAuthOpen(true);
-  }, [auth.recovery]);
+  }, [auth.recovery, auth.recoveryProblem]);
 
   /* The chime palette follows the theme: same gesture, different material. The
      first run only sets the palette, so loading the app stays silent; every
@@ -814,8 +815,10 @@ export default function App() {
         open={authOpen}
         landing={!doorAnswered}
         recovery={auth.recovery}
+        recoveryProblem={auth.recoveryProblem}
         initialMode={authMode}
         onClose={closeAuth}
+        onClearRecoveryProblem={auth.clearRecovery}
         auth={auth}
         displayName={/^guest\b/i.test(displayName) ? '' : displayName}
         theme={theme}

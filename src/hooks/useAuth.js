@@ -12,6 +12,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isRealtimeConfigured, loadSupabaseClient } from '../lib/realtime.js';
+import {
+  clearRecoveryArrival,
+  forgetResetRequest,
+  readRecoveryArrival,
+  rememberResetRequest,
+} from '../lib/recovery.js';
 
 export const AUTH_STATUS = Object.freeze({
   disabled: 'disabled', // no Supabase configured, so accounts simply do not exist
@@ -43,6 +49,17 @@ function friendlyError(error) {
   if (message.includes('rate limit') || message.includes('too many')) return 'Too many attempts. Wait a minute and try again.';
   if (message.includes('signups not allowed')) return 'Sign-ups are closed on this project.';
   if (message.includes('failed to fetch') || message.includes('network')) return 'We couldn’t reach the server. Check your connection.';
+  if (
+    message.includes('invalid jwt') ||
+    message.includes('jwt expired') ||
+    message.includes('token has expired') ||
+    message.includes('invalid claim')
+  )
+    return 'That link has expired or has already been used. Ask for a new one.';
+  if (message.includes('auth session missing') || message.includes('session missing'))
+    return 'That link has already been used or has expired. Ask for a new one.';
+  if (message.includes('invalid flow state') || message.includes('code verifier'))
+    return 'That link has to be opened in the browser that asked for it. Ask for a new one here.';
   return error.message;
 }
 
@@ -89,6 +106,8 @@ export function useAuth({ client } = {}) {
   const [user, setUser] = useState(null);
   const [busy, setBusy] = useState(false);
   const [recovery, setRecovery] = useState(false);
+  /* Set when a reset link arrives but cannot be turned into a session. */
+  const [recoveryProblem, setRecoveryProblem] = useState('');
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -136,6 +155,8 @@ export function useAuth({ client } = {}) {
     };
   }, [client]);
 
+
+
   /* Make sure we never sit on "loading" if the client cannot load at all. */
   useEffect(() => {
     if (!isRealtimeConfigured) return undefined;
@@ -161,22 +182,72 @@ export function useAuth({ client } = {}) {
   }, []);
 
   /*
-   * A recovery link can land before the listener above is attached, and it
-   * arrives as a hash. Catch it here, then strip the hash so a reload does not
-   * replay a spent token.
+   * The reset link itself. main.jsx captured it before React mounted (see
+   * src/lib/recovery.js), so this only has to finish the job: say yes to the
+   * screen straight away, then trade the token for a session, which is what
+   * updateUser() needs.
    */
+  const arrival = useMemo(() => readRecoveryArrival(), []);
+
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    if (!/type=recovery/.test(window.location.hash || '')) return;
+    if (!arrival) return;
+    if (arrival.kind === 'error') {
+      setRecoveryProblem(
+        arrival.message || 'That link has expired. Ask for a new one and it will work.',
+      );
+      forgetResetRequest();
+      return;
+    }
     setRecovery(true);
-    window.history.replaceState(null, '', window.location.pathname + window.location.search);
-  }, []);
+  }, [arrival]);
+
 
   const requireClient = useCallback(async () => {
     if (client) return client;
     const instance = await loadSupabaseClient();
     return instance;
   }, [client]);
+
+  useEffect(() => {
+    if (!arrival || arrival.kind === 'error') return undefined;
+    let cancelled = false;
+
+    (async () => {
+      const instance = await requireClient();
+      if (!instance) {
+        if (!cancelled) {
+          setRecovery(false);
+          setRecoveryProblem('Accounts are unavailable right now, so that link cannot be used.');
+        }
+        return;
+      }
+      try {
+        if (arrival.kind === 'code') {
+          const { error } = await instance.auth.exchangeCodeForSession(arrival.code);
+          if (error) throw error;
+        } else if (arrival.accessToken) {
+          const { error } = await instance.auth.setSession({
+            access_token: arrival.accessToken,
+            refresh_token: arrival.refreshToken ?? '',
+          });
+          if (error) throw error;
+        }
+        if (cancelled) return;
+        setRecovery(true);
+      } catch (error) {
+        if (cancelled) return;
+        /* A spent or foreign link must not leave someone staring at a form that
+           can never save. Say what happened and offer the way round it. */
+        setRecovery(false);
+        setRecoveryProblem(friendlyError(error));
+        forgetResetRequest();
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [arrival, requireClient]);
 
   const signUp = useCallback(
     async ({ email, password, name }) => {
@@ -268,6 +339,9 @@ export function useAuth({ client } = {}) {
           redirectTo,
         });
         if (error) throw error;
+        /* The link comes back as a bare ?code=, so this marker is the only
+           thing that will tell us later that a code means "reset", not "sign in". */
+        rememberResetRequest();
         setBusy(false);
         return { email: String(email ?? '').trim() };
       } catch (error) {
@@ -288,6 +362,9 @@ export function useAuth({ client } = {}) {
         if (error) throw error;
         setBusy(false);
         setRecovery(false);
+        setRecoveryProblem('');
+        forgetResetRequest();
+        clearRecoveryArrival();
         return { ok: true };
       } catch (error) {
         setBusy(false);
@@ -363,7 +440,11 @@ export function useAuth({ client } = {}) {
     requestPasswordReset,
     updatePassword,
     recovery,
-    clearRecovery: () => setRecovery(false),
+    recoveryProblem,
+    clearRecovery: () => {
+      setRecovery(false);
+      setRecoveryProblem('');
+    },
     signOut,
     updateDisplayName,
   };

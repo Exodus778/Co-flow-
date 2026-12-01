@@ -198,9 +198,25 @@ profiles, no sessions, no rows anyone could query later.
   is the only honest default while no SMTP sender is connected. The
   *Check your inbox* screen and its resend are still there, and they take over the
   moment confirmation is switched back on.
-* **Magic links are PKCE.** The link only completes in the browser that asked
-  for it. Opening it on a phone from a desktop request fails by design; ask for
-  a new link there instead.
+* **Magic links and reset links are PKCE.** Both only complete in the browser
+  that asked for them. Opening a reset link on a phone from a desktop request
+  fails by design, and the app says so instead of showing a form that cannot
+  save; ask for a new link there instead.
+* **Password reset, end to end.** Sign in, `Forgot password?`, an address, and
+  the link comes back to the page that asked. There are two shapes a reset link
+  can arrive in and only one of them names itself: implicit links carry
+  `#access_token=...&type=recovery`, while PKCE links carry a bare `?code=` that
+  looks exactly like a magic link. So the browser notes *when it asked for a
+  reset*, and a code that lands within two hours of that note is treated as a
+  reset. The token is captured before React mounts, taken out of the address bar
+  and the history, and traded for a session; only then does the password form
+  appear. A link that is spent, damaged or from another browser gets one honest
+  sentence and a button to send a new one, never a silent bounce back to sign
+  in.
+* **A refused send stays put.** When the mailer says no (this project allows two
+  messages an hour until SMTP exists), the reset form stays on screen with the
+  reason in it. Going back to the sign-in page would look like the button did
+  nothing.
 * **A generated name is fair game.** If your name is still the auto-made
   `Guest 4F2`, signing in replaces it with your account name. A name you typed
   yourself is never overwritten.
@@ -221,8 +237,9 @@ friends all work) and raise the limit under Authentication, Rate Limits. Until t
 the account surface says so in plain words instead of pretending, and both waiting
 screens carry a resend that counts down with the project's one-a-minute rule.
 
-`site_url` is `http://localhost:5173` and the redirect allow list covers the local
-dev and preview ports plus `https://*.e2b.app/**`; add your production origin
+`site_url` is `http://localhost:5173` and the redirect allow list covers
+`localhost` and `127.0.0.1` on the dev and preview ports, plus
+`https://*.e2b.app/**`; add your production origin
 before going live, or every confirmation link will bounce to the wrong host.
 
 Going to a real origin takes three things, and the third is the one people forget:
@@ -411,10 +428,10 @@ performance edges, and the handful of product decisions still open.
 ## Verification
 
 `npm run verify` runs seven browser suites against the built app (`tests/`, ~3
-minutes): core flows (16), settings (22), accounts (35), security/adversarial (15),
+minutes): core flows (16), settings (22), accounts (44), security/adversarial (15),
 production/serving (23), accessibility via axe-core (10) and the returning-user
-pass (26). The last full pass was **147/147, 0/7 suites failing** on build
-20261201132723; the detailed report with findings and residual risks is
+pass (26). The last full pass was **156/156, 0/7 suites failing** on build
+20261201140507; the detailed report with findings and residual risks is
 [`QA-REPORT.md`](./QA-REPORT.md). `.github/workflows/verify.yml` runs the same
 seven suites on every push, with Chromium only.
 

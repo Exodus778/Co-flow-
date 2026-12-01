@@ -2,7 +2,19 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
+import { captureRecoveryArrival } from './lib/recovery.js';
 import './index.css';
+
+/*
+ * Before anything renders, take a password reset link out of the address bar.
+ *
+ * A recovery link arrives as a token in the URL, and whoever reads it first wins:
+ * the lazy Supabase client would turn it into an ordinary signed-in session, and
+ * the visitor would land on a sign-in page wondering what happened. Capturing it
+ * here means the app knows why someone arrived, the token is off the URL and out
+ * of the history, and no other code can replay it.
+ */
+captureRecoveryArrival();
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 

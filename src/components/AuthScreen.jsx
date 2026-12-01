@@ -82,8 +82,10 @@ export default function AuthScreen({
   landing = false,
   open,
   recovery = false,
+  recoveryProblem = '',
   initialMode = 'signup',
   onClose,
+  onClearRecoveryProblem,
   auth,
   displayName,
   theme = 'midnight',
@@ -116,6 +118,14 @@ export default function AuthScreen({
   useEffect(() => {
     if (recovery) setSettingPassword(true);
   }, [recovery]);
+
+  /* A link that cannot be used says so instead of showing a form that will fail. */
+  useEffect(() => {
+    if (recoveryProblem) {
+      setSettingPassword(false);
+      setPhase('recovery-failed');
+    }
+  }, [recoveryProblem]);
 
   const scopeRef = useRef(null);
   const emailRef = useRef(null);
@@ -263,7 +273,9 @@ export default function AuthScreen({
         await auth.requestPasswordReset({ email });
         setPhase('reset-sent');
       } catch (problem) {
-        setPhase('idle');
+        /* Stay here. Bouncing back to the sign-in form hides the one thing the
+           visitor needs to read, and looks like the button did nothing. */
+        setPhase('reset-request');
         setError(problem.message ?? 'That did not go through. Try again.');
       }
       return;
@@ -543,6 +555,32 @@ export default function AuthScreen({
                   Not now
                 </button>
               </form>
+            ) : phase === 'recovery-failed' ? (
+              <div role="alert" className="mt-8 border-t border-line/80 pt-6 text-left">
+                <p className="flex items-center gap-2 text-[0.88rem] font-bold text-ink">
+                  <KeyGlyph className="h-4 w-4 text-accent2" />
+                  That link did not work
+                </p>
+                <p className="mt-2 text-[0.83rem] leading-relaxed text-muted">
+                  {recoveryProblem}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPhase('reset-request');
+                    setMode('signin');
+                    setError('');
+                    onClearRecoveryProblem?.();
+                  }}
+                  className="mt-4 text-[0.82rem] font-bold text-accent underline decoration-accent/40 underline-offset-4"
+                >
+                  Send a new link
+                </button>
+                <p className="mt-3 text-[0.72rem] leading-relaxed text-muted">
+                  Reset links last an hour and only work once. A link opened in a different
+                  browser to the one that asked for it cannot be used either.
+                </p>
+              </div>
             ) : phase === 'reset-sent' ? (
               <div role="status" className="mt-8 border-t border-line/80 pt-6 text-left">
                 <p className="flex items-center gap-2 text-[0.88rem] font-bold text-ink">
