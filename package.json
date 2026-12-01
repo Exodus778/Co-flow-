@@ -1,0 +1,37 @@
+{
+  "name": "coflow",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 5173",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "lint": "eslint src",
+    "publish": "STAMP=$(date +%Y%m%d%H%M%S) && COFLOW_BUILD_ID=$STAMP vite build && rm -rf static-site && cp -r dist static-site && echo \"published build $STAMP -> dist, static-site\"",
+    "publish:file": "STAMP=$(date +%Y%m%d%H%M%S) && COFLOW_BUILD_ID=$STAMP ./make-preview.sh && echo \"wrote preview.html (build $STAMP) \u2014 a single self-contained file, not checked in\"",
+    "verify": "./tests/run.sh"
+  },
+  "dependencies": {
+    "@gsap/react": "^2.1.2",
+    "@supabase/supabase-js": "^2.109.0",
+    "gsap": "^3.13.0",
+    "lucide-react": "^0.469.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "axe-core": "^4.14.1",
+    "eslint": "^9.17.0",
+    "eslint-plugin-react": "^7.37.3",
+    "eslint-plugin-react-hooks": "^5.1.0",
+    "eslint-plugin-react-refresh": "^0.4.16",
+    "globals": "^15.14.0",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.17",
+    "vite": "^5.4.11"
+  }
+}

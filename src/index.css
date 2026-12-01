@@ -1,0 +1,261 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ==========================================================================
+   THEME ENGINE
+   Three curated palettes. Each token is stored as an "R G B" triple so that
+   Tailwind can compose alpha variants (`bg-surface/70`). Switching a theme is
+   a single attribute change on <html>; the `.theme-tween` utility does the
+   rest of the work with a GPU-friendly colour transition.
+   ========================================================================== */
+
+:root,
+[data-theme='midnight'] {
+  --c-canvas: 9 9 11; /* #09090B */
+  --c-surface: 18 18 21; /* #121215 */
+  --c-elevated: 25 25 30; /* #19191E */
+  --c-line: 39 39 42; /* #27272A */
+  --c-ink: 250 250 250; /* #FAFAFA */
+  --c-muted: 161 161 170; /* #A1A1AA */
+  --c-accent: 92 95 238; /* #5C5FEE — AA-clean on white (4.85:1) */
+  --c-accent2: 245 158 11; /* #F59E0B */
+  --c-on-accent: 255 255 255;
+  --grid-line: 255 255 255 / 0.035;
+  --glass: 18 18 21 / 0.72;
+}
+
+[data-theme='matcha'] {
+  --c-canvas: 20 26 23; /* #141A17 */
+  --c-surface: 28 36 32; /* #1C2420 */
+  --c-elevated: 35 46 40; /* #232E28 */
+  --c-line: 47 59 52; /* #2F3B34 */
+  --c-ink: 242 244 240; /* #F2F4F0 */
+  --c-muted: 156 175 161; /* #9CAFA1 */
+  --c-accent: 132 204 22; /* #84CC16 */
+  --c-accent2: 252 211 77; /* #FCD34D */
+  --c-on-accent: 9 9 11;
+  --grid-line: 242 244 240 / 0.04;
+  --glass: 28 36 32 / 0.7;
+}
+
+[data-theme='paper'] {
+  --c-canvas: 248 246 241; /* #F8F6F1 */
+  --c-surface: 255 255 255; /* #FFFFFF */
+  --c-elevated: 253 252 249; /* #FDFCF9 */
+  --c-line: 227 223 214; /* #E3DFD6 */
+  --c-ink: 24 24 27; /* #18181B */
+  --c-muted: 107 104 98; /* #6B6862 */
+  --c-accent: 234 88 12; /* #EA580C */
+  --c-accent2: 180 83 9; /* #B45309 */
+  /* Dark ink keeps the terracotta CTA above 4.5:1. */
+  --c-on-accent: 28 22 18;
+  --grid-line: 24 24 27 / 0.04;
+  --glass: 255 255 255 / 0.75;
+}
+
+@layer base {
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-canvas text-ink font-sans antialiased;
+    min-height: 100dvh;
+    overflow-x: hidden;
+    /* Soft, room-like ambience behind the bento grid. */
+    background-image:
+      radial-gradient(58rem 32rem at 12% -8%, rgb(var(--c-accent) / 0.14), transparent 62%),
+      radial-gradient(46rem 28rem at 96% 6%, rgb(var(--c-accent2) / 0.1), transparent 58%);
+    background-attachment: fixed;
+  }
+
+  /* Thin, theme-aware scrollbars for the few scrollable panels. */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgb(var(--c-line));
+    border-radius: 999px;
+    border: 3px solid rgb(var(--c-canvas));
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--c-accent));
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: rgb(var(--c-accent) / 0.28);
+  }
+
+  /* Native range inputs are restyled per-theme with accent tokens. */
+  input[type='range'] {
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+    cursor: pointer;
+  }
+  input[type='range']::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 999px;
+    background: linear-gradient(
+      to right,
+      rgb(var(--c-accent)) 0%,
+      rgb(var(--c-accent)) var(--fill, 0%),
+      rgb(var(--c-line)) var(--fill, 0%),
+      rgb(var(--c-line)) 100%
+    );
+  }
+  input[type='range']::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 18px;
+    width: 18px;
+    margin-top: -6px;
+    border-radius: 999px;
+    background: rgb(var(--c-ink));
+    border: 2px solid rgb(var(--c-accent));
+    box-shadow: 0 2px 10px rgb(0 0 0 / 0.35);
+    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  input[type='range']:active::-webkit-slider-thumb {
+    transform: scale(1.14);
+  }
+  input[type='range']::-moz-range-track {
+    height: 6px;
+    border-radius: 999px;
+    background: rgb(var(--c-line));
+  }
+  input[type='range']::-moz-range-progress {
+    height: 6px;
+    border-radius: 999px;
+    background: rgb(var(--c-accent));
+  }
+  input[type='range']::-moz-range-thumb {
+    height: 16px;
+    width: 16px;
+    border-radius: 999px;
+    background: rgb(var(--c-ink));
+    border: 2px solid rgb(var(--c-accent));
+  }
+
+  /* Thumb-up touch targets for range sliders on touch devices. */
+  @media (pointer: coarse) {
+    input[type='range']::-webkit-slider-thumb {
+      height: 22px;
+      width: 22px;
+      margin-top: -8px;
+    }
+    input[type='range']::-moz-range-thumb {
+      height: 20px;
+      width: 20px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* Frosted surface used by every bento card. */
+  .card {
+    @apply rounded-xl2 border border-line/80 bg-surface/80 backdrop-blur-md;
+    box-shadow: 0 1px 0 0 rgb(255 255 255 / 0.03) inset, 0 24px 60px -34px rgb(0 0 0 / 0.6);
+  }
+
+  .card-tight {
+    @apply rounded-xl border border-line/70 bg-elevated/60;
+  }
+
+  /* Colour transitions applied opt-in so hover states stay instant. */
+  .theme-tween {
+    transition:
+      background-color 420ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 420ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 420ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .pill {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-line/80 bg-elevated/70 px-3 py-1 text-xs font-medium text-muted;
+  }
+
+  .icon-btn {
+    @apply inline-flex h-11 w-11 items-center justify-center rounded-full border border-line/80 bg-elevated/60 text-muted transition-colors duration-200 hover:border-accent/50 hover:text-ink active:scale-95;
+  }
+
+  .label-caps {
+    @apply text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-muted;
+  }
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .text-balance {
+    text-wrap: balance;
+  }
+  /* Edge fade for horizontal scrollers; removed once they wrap (md+). */
+  .fade-x {
+    -webkit-mask-image: linear-gradient(
+      to right,
+      #000 0,
+      #000 calc(100% - 2rem),
+      transparent 100%
+    );
+    mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 2rem), transparent 100%);
+  }
+  @media (min-width: 768px) {
+    .fade-x {
+      -webkit-mask-image: none;
+      mask-image: none;
+    }
+  }
+  .digit-shadow {
+    text-shadow: 0 12px 40px rgb(var(--c-accent) / 0.22);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Less motion (Settings → Appearance).
+
+   The OS-level `prefers-reduced-motion` query is handled inside each animated
+   component so behaviour can differ (a tween is skipped, not truncated). This
+   is the explicit in-app preference: a single switch that stops the app moving
+   at all, including CSS transitions that no React component owns.
+   --------------------------------------------------------------------------- */
+html[data-reduce-motion='true'] *,
+html[data-reduce-motion='true'] *::before,
+html[data-reduce-motion='true'] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

@@ -1,0 +1,681 @@
+/**
+ * CoFlow — an aesthetic body-doubling focus room.
+ *
+ * App is the composition root: it owns the hooks, persists the selected room and
+ * passes narrow, typed prop bundles down to purely presentational sections.
+ * Layout: asymmetric bento on desktop, two-column on tablet, single fluid column
+ * on phones.
+ *
+ * Three flows meet here:
+ *   • the sprint engine (usePomodoro) with selectable lengths and resumable clocks
+ *   • shared presence (useRealtimeRoom) on a public or invite-only topic
+ *   • the door (useRoomDoor) that hands out that topic one guest at a time
+ */
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import gsap from 'gsap';
+import { useGSAP } from '@gsap/react';
+import { CheckCircle2 } from 'lucide-react';
+
+import TopNav from './components/TopNav.jsx';
+import RoomSelector from './components/RoomSelector.jsx';
+import RoomHeader from './components/RoomHeader.jsx';
+import TimerPanel from './components/TimerPanel.jsx';
+import ActiveGoalSpotlight from './components/ActiveGoalSpotlight.jsx';
+import AudioMixer from './components/AudioMixer.jsx';
+import GoalQueue from './components/GoalQueue.jsx';
+import MobileControlBar from './components/MobileControlBar.jsx';
+import SprintSyncBanner from './components/SprintSyncBanner.jsx';
+import SessionSheet from './components/SessionSheet.jsx';
+import SettingsSheet from './components/SettingsSheet.jsx';
+import KnockToast from './components/KnockToast.jsx';
+import InviteLanding from './components/InviteLanding.jsx';
+import Onboarding from './components/Onboarding.jsx';
+import OfflineBanner from './components/OfflineBanner.jsx';
+
+import { useTheme } from './hooks/useTheme.js';
+import { usePomodoro } from './hooks/usePomodoro.js';
+import { useAmbientAudio } from './hooks/useAmbientAudio.js';
+import { useGoals } from './hooks/useGoals.js';
+import { useRoomPresence } from './hooks/useRoomPresence.js';
+import { useRealtimeRoom } from './hooks/useRealtimeRoom.js';
+import { useSupabaseClient } from './hooks/useSupabaseClient.js';
+import { useInviteGuest, useInviteHost } from './hooks/useRoomDoor.js';
+import { usePrefs } from './hooks/usePrefs.js';
+
+import { DEFAULT_ROOM_ID, getRoom } from './data/rooms.js';
+import { STORAGE_KEYS, readStorage, writeStorage } from './lib/storage.js';
+import { sanitizeDisplayName } from './lib/sanitize.js';
+import { createGuestName, getSessionId, loadDisplayName, saveDisplayName } from './lib/realtime.js';
+import { parseInviteCode } from './lib/inviteCode.js';
+
+gsap.registerPlugin(useGSAP);
+
+const GUEST_SESSION_KEY = 'coflow.guest.session';
+
+/** Only accept a persisted room id that still exists. */
+const validateRoomId = (value) =>
+  typeof value === 'string' && getRoom(value).id === value ? value : undefined;
+
+/** Remember an admitted topic for this tab, so a reload doesn't re-knock. */
+function loadGuestSession() {
+  try {
+    const raw = window.sessionStorage.getItem(GUEST_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (typeof parsed?.topic !== 'string' || !parsed.topic.startsWith('coflow:room:')) return null;
+    if (typeof parsed?.roomId !== 'string') return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function saveGuestSession(value) {
+  try {
+    if (!value) window.sessionStorage.removeItem(GUEST_SESSION_KEY);
+    else window.sessionStorage.setItem(GUEST_SESSION_KEY, JSON.stringify(value));
+  } catch {
+    /* storage is best-effort */
+  }
+}
+
+/**
+ * Two build ids, on purpose.
+ *
+ * `compiledBuild` is baked into this bundle by Vite's `define` — it is the build
+ * the *code* came from. `documentBuild` is the stamp in the HTML around it. If a
+ * cache ever pairs a fresh document with a stale bundle, the two disagree and
+ * the app can say so out loud instead of quietly serving yesterday's features.
+ */
+const compiledBuild = typeof __COFLOW_BUILD__ === 'string' ? __COFLOW_BUILD__ : 'dev';
+const documentBuild =
+  (typeof document !== 'undefined' &&
+    document.querySelector('meta[name="coflow-build"]')?.getAttribute('content')) ||
+  '';
+
+const buildId = compiledBuild;
+
+export default function App() {
+  const { theme, setTheme } = useTheme();
+
+  /* A ?room= link wins over the last room you were in. */
+  const [roomId, setRoomId] = useState(() => {
+    const fromUrl = new URLSearchParams(window.location.search).get('room');
+    if (fromUrl && getRoom(fromUrl).id === fromUrl) return fromUrl;
+    return readStorage(STORAGE_KEYS.room, validateRoomId, DEFAULT_ROOM_ID);
+  });
+
+  const { room, peers: simulatedPeers, pulse: simulatedPulse } = useRoomPresence(roomId);
+
+  /* ?name= lets one link seed a second browser with a different identity. */
+  const [displayName, setDisplayName] = useState(() => {
+    const fromUrl = sanitizeDisplayName(
+      new URLSearchParams(window.location.search).get('name') ?? '',
+    );
+    return fromUrl || loadDisplayName() || createGuestName();
+  });
+
+  const [notice, setNotice] = useState(null);
+  const [sessionOpen, setSessionOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  /* Preferences decide how the app starts: sprint rules, cues, less motion. */
+  const preferences = usePrefs();
+  const [showOnboarding, setShowOnboarding] = useState(
+    () => readStorage(STORAGE_KEYS.onboarded, (value) => value === true, false) !== true,
+  );
+
+  /* ----------------------------- invite state ----------------------------- */
+
+  const [inviteCode, setInviteCode] = useState(
+    () => new URLSearchParams(window.location.search).get('i'),
+  );
+  const parsedInvite = useMemo(
+    () => (inviteCode ? parseInviteCode(inviteCode) : null),
+    [inviteCode],
+  );
+
+  const [guestSession, setGuestSession] = useState(loadGuestSession);
+  const [privateTopic, setPrivateTopic] = useState(() => loadGuestSession()?.topic ?? null);
+
+  const { client } = useSupabaseClient();
+  const sessionId = useMemo(() => getSessionId(), []);
+  const scopeRef = useRef(null);
+
+  /* Timer needs the notice setter, which lives here in the composition root. */
+  const handleSprintComplete = useCallback((mode) => {
+    setNotice({
+      id: Date.now(),
+      title: `${mode.minutes}-minute ${mode.label.toLowerCase()} complete`,
+      body:
+        mode.id === 'short'
+          ? 'Break over — ready for another block?'
+          : 'Stand up, breathe, then go again.',
+    });
+  }, []);
+
+  const timer = usePomodoro({ onComplete: handleSprintComplete, prefs: preferences.prefs });
+  const mixer = useAmbientAudio();
+  const goals = useGoals();
+
+  const { toggle: toggleTimer, adoptSprint, scheduleSprint, setMinutes } = timer;
+
+  /*
+   * Stale-bundle guard. If the document is from a newer build than the code
+   * inside it, the page is showing an older app than the server is serving —
+   * the exact symptom of "the feature I just shipped isn't there". Reload once
+   * against the document's build; the asset URLs are versioned, so the reload
+   * cannot hand us the same stale bundle back.
+   */
+  useEffect(() => {
+    if (!documentBuild || documentBuild === compiledBuild) return;
+    // The document-side guard (index.html) already reloads with `?v=`: if we
+    // arrive carrying one, the page has been reconciled once and we stop there
+    // rather than trading reloads with it.
+    if (new URLSearchParams(window.location.search).has('v')) return;
+
+    const KEY = 'coflow.bundle.guard';
+    try {
+      if (window.sessionStorage.getItem(KEY) === documentBuild) return;
+      window.sessionStorage.setItem(KEY, documentBuild);
+    } catch {
+      /* no storage: still worth one reload */
+    }
+
+    const url = new URL(window.location.href);
+    url.searchParams.set('v', documentBuild);
+    window.location.replace(url.toString());
+  }, []);
+
+  /* Persist a generated (or URL-seeded) name on first run. */
+  useEffect(() => {
+    if (!loadDisplayName()) saveDisplayName(displayName);
+  }, [displayName]);
+
+  /* `?name=` is a one-time seed: strip it so a reload keeps whatever name the
+     user has since chosen, while `?room=` stays for invite links. */
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('name')) return;
+    url.searchParams.delete('name');
+    window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+  }, []);
+
+  const handleRename = useCallback((next) => {
+    const clean = sanitizeDisplayName(next);
+    if (!clean) return;
+    setDisplayName(clean);
+    saveDisplayName(clean);
+  }, []);
+
+  /* ---------------------------- the door, host ---------------------------- */
+
+  const host = useInviteHost({
+    client,
+    roomId,
+    roomName: room.name,
+    hostName: displayName,
+  });
+
+  const guest = useInviteGuest({
+    client,
+    code: inviteCode,
+    guestId: sessionId,
+    guestName: displayName,
+    enabled: Boolean(guestSession),
+  });
+
+  /* An admission upgrades this tab to the private topic and starts the clock. */
+  useEffect(() => {
+    if (guest.state !== 'admitted' || !guest.admission) return;
+    const { topic, roomId: admittedRoom, minutes, startsAt } = guest.admission;
+
+    const nextRoom = getRoom(admittedRoom).id === admittedRoom ? admittedRoom : roomId;
+    const alreadyInside = Boolean(guestSession);
+
+    setRoomId(nextRoom);
+    setPrivateTopic(topic);
+    const record = { topic, roomId: nextRoom, minutes, startsAt, at: Date.now() };
+    setGuestSession(record);
+    saveGuestSession(record);
+
+    // A rotation re-admits us to a new topic; the clock keeps running untouched.
+    if (alreadyInside) return;
+
+    const resolvedStart = startsAt > Date.now() + 3000 ? startsAt : Date.now();
+    const endsAt = resolvedStart + Math.max(5, Math.min(180, minutes)) * 60 * 1000;
+    if (startsAt > Date.now() + 3000) {
+      scheduleSprint('focus', startsAt, minutes);
+      setNotice({
+        id: Date.now(),
+        title: `You're in — starts in a moment`,
+        body: `${minutes} minutes of shared focus.`,
+      });
+    } else if (adoptSprint('focus', endsAt, minutes)) {
+      setNotice({
+        id: Date.now(),
+        title: 'Door opened',
+        body: `Synced to ${guest.admission.hostName}'s ${minutes}-minute sprint.`,
+      });
+    }
+
+    setInviteCode(null);
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('i')) {
+      url.searchParams.delete('i');
+      window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guest.state, guest.admission]);
+
+  /* The host ended the private room (or declined us later): fall back to public. */
+  useEffect(() => {
+    if (guest.state !== 'denied' || !guestSession) return;
+    setPrivateTopic(null);
+    setGuestSession(null);
+    saveGuestSession(null);
+    setNotice({
+      id: Date.now(),
+      title: 'Door closed',
+      body: 'The host ended the private room — you are back in the public one.',
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guest.state]);
+
+  const dismissInvite = useCallback(() => {
+    setInviteCode(null);
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('i')) {
+      url.searchParams.delete('i');
+      window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+    }
+  }, []);
+
+  /* Nobody left the room, but a stale guest topic shouldn't strand us. */
+  const leaveGuestTopic = useCallback(() => {
+    setPrivateTopic(null);
+    setGuestSession(null);
+    saveGuestSession(null);
+  }, []);
+
+  /* --------------------------- shared presence ---------------------------- */
+
+  const identity = useMemo(
+    () => ({
+      name: displayName,
+      task: goals.activeGoal?.text ?? 'Working quietly',
+      state: timer.modeId === 'short' ? 'break' : 'focusing',
+      modeId: timer.modeId,
+      minutes: timer.mode.minutes,
+      sprintEndsAt: timer.isRunning ? timer.endsAt : 0,
+    }),
+    [displayName, goals.activeGoal?.text, timer.modeId, timer.mode.minutes, timer.isRunning, timer.endsAt],
+  );
+
+  const topic = host.topic ?? privateTopic ?? undefined;
+  const realtime = useRealtimeRoom({ client, roomId, topic, identity });
+  const hasRemotePeers = realtime.isLive && realtime.remotePeers.length > 0;
+
+  /* Stable function references for effect/callback dependencies. */
+  const { announceCheckoff } = realtime;
+
+  /* Momentum ping: announce that a goal landed, never *which* goal. */
+  const logCountRef = useRef(goals.log.length);
+  useEffect(() => {
+    if (goals.log.length > logCountRef.current) announceCheckoff();
+    logCountRef.current = goals.log.length;
+  }, [goals.log.length, announceCheckoff]);
+
+  const followSprint = useCallback(
+    (sprint) => {
+      if (!sprint) return;
+      const joined = adoptSprint(sprint.modeId, sprint.endsAt, sprint.minutes);
+      if (joined) {
+        setNotice({
+          id: Date.now(),
+          title: `Synced with ${sprint.hostName}`,
+          body: `Same ${sprint.minutes}-minute clock now — same start, same finish.`,
+        });
+      }
+    },
+    [adoptSprint],
+  );
+
+  /* Switching rooms by hand leaves an invite-only topic behind. */
+  const handleSelectRoom = useCallback(
+    (nextRoomId) => {
+      setRoomId(nextRoomId);
+      if (host.invite) host.close();
+      if (privateTopic) leaveGuestTopic();
+    },
+    [host, privateTopic, leaveGuestTopic],
+  );
+
+  /* Everything the room header needs: real peers when someone else is here,
+     otherwise the local simulated cast. */
+  const presence = useMemo(() => {
+    const list = hasRemotePeers ? realtime.peers : simulatedPeers;
+    return {
+      peers: list,
+      pulse: simulatedPulse,
+      focusedCount: list.filter((peer) => peer.state === 'focusing').length,
+      isSimulated: !hasRemotePeers,
+      isLive: realtime.isLive,
+      status: realtime.status,
+      lastEvent: hasRemotePeers ? realtime.lastEvent : null,
+      name: displayName,
+      onRename: handleRename,
+      onOpenSession: () => setSessionOpen(true),
+      minutes: timer.mode.minutes,
+      isPrivate: Boolean(host.invite) || Boolean(privateTopic),
+    };
+  }, [
+    hasRemotePeers,
+    realtime.peers,
+    realtime.isLive,
+    realtime.status,
+    realtime.lastEvent,
+    simulatedPeers,
+    simulatedPulse,
+    displayName,
+    handleRename,
+    host.invite,
+    privateTopic,
+    timer.mode.minutes,
+  ]);
+
+  /* Persist the room choice. */
+  useEffect(() => {
+    writeStorage(STORAGE_KEYS.room, roomId);
+  }, [roomId]);
+
+  /* Auto-dismiss the toast. */
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timeout = window.setTimeout(() => setNotice(null), 5200);
+    return () => window.clearTimeout(timeout);
+  }, [notice]);
+
+  /* ------------------------------- onboarding ----------------------------- */
+
+  const finishOnboarding = useCallback(
+    ({ name, roomId: nextRoom, minutes }) => {
+      handleRename(name);
+      handleSelectRoom(nextRoom);
+      setMinutes(minutes, 'focus');
+      writeStorage(STORAGE_KEYS.onboarded, true);
+      setShowOnboarding(false);
+    },
+    [handleRename, handleSelectRoom, setMinutes],
+  );
+
+  const skipOnboarding = useCallback(() => {
+    writeStorage(STORAGE_KEYS.onboarded, true);
+    setShowOnboarding(false);
+  }, []);
+
+  /* Staggered entrance (runs once per mount; GSAP context handles cleanup). */
+  useGSAP(
+    () => {
+      const targets = gsap.utils.toArray('[data-entrance]');
+      if (targets.length === 0) return;
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduced) return;
+      gsap.from(targets, {
+        y: 16,
+        opacity: 0,
+        duration: 0.6,
+        stagger: 0.08,
+        ease: 'power3.out',
+        clearProps: 'transform,opacity',
+      });
+    },
+    { scope: scopeRef },
+  );
+
+  /* Spacebar toggles the sprint when focus is not inside a field. */
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      const target = event.target;
+      const isTyping =
+        target instanceof HTMLElement &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+
+      if (isTyping) return;
+      if (showOnboarding || sessionOpen || settingsOpen || inviteCode) return;
+      if (event.code === 'Space' && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        event.preventDefault();
+        toggleTimer();
+        return;
+      }
+      // `,` opens settings — the shortcut people already have in their fingers.
+      if (event.key === ',' && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        event.preventDefault();
+        setSettingsOpen(true);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [toggleTimer, showOnboarding, sessionOpen, settingsOpen, inviteCode]);
+
+  /* A tiny, opt-in debug surface: `?debug=1` exposes transport state for tests. */
+  useEffect(() => {
+    if (!new URLSearchParams(window.location.search).has('debug')) return;
+    window.__coflow = {
+      topic,
+      status: realtime.status,
+      isLive: realtime.isLive,
+      sessionId,
+      peers: realtime.peers.map((peer) => ({ name: peer.name, self: peer.isSelf, endsAt: peer.sprintEndsAt })),
+      remote: realtime.remotePeers.length,
+      door: { status: host.doorStatus, invite: host.invite?.code?.slice(0, 10) ?? null, knocks: host.knocks.length, topic: host.topic },
+      guest: { state: guest.state, admission: Boolean(guest.admission), privateTopic },
+    };
+  });
+
+  const landingVisible = Boolean(parsedInvite) && !guestSession && guest.state !== 'admitted';
+
+  return (
+    <div className="min-h-dvh">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:rounded-full focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-onaccent"
+      >
+        Skip to content
+      </a>
+
+      <OfflineBanner />
+
+      <TopNav
+        theme={theme}
+        onThemeChange={setTheme}
+        streakCount={goals.streakCount}
+        activeRoomName={room.name}
+        isPrivate={Boolean(host.invite) || Boolean(privateTopic)}
+        onOpenSettings={() => setSettingsOpen(true)}
+      />
+
+      <main
+        id="main"
+        ref={scopeRef}
+        className="relative mx-auto w-full max-w-[92rem] px-4 pb-32 pt-4 sm:px-6 sm:pt-6 lg:px-8 lg:pb-12 2xl:max-w-[104rem]"
+      >
+        <div data-entrance className="mb-4 sm:mb-5">
+          <RoomSelector roomId={roomId} onSelect={handleSelectRoom} />
+        </div>
+
+        <div className="flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:gap-5">
+          {/* ---------------- Left / centre column (7 of 12) ---------------- */}
+          <div className="flex flex-col gap-4 lg:col-span-7 lg:gap-5">
+            <div data-entrance>
+              <RoomHeader room={room} presence={presence} />
+            </div>
+
+            {realtime.joinableSprint && !timer.isRunning ? (
+              <SprintSyncBanner
+                sprint={realtime.joinableSprint}
+                onJoin={() => followSprint(realtime.joinableSprint)}
+              />
+            ) : null}
+
+            <div data-entrance>
+              <TimerPanel timer={timer} />
+            </div>
+
+            <div data-entrance>
+              <ActiveGoalSpotlight
+                activeGoal={goals.activeGoal}
+                streakCount={goals.streakCount}
+                completedToday={goals.completedToday}
+                openCount={goals.pendingGoals.length}
+                onComplete={goals.completeGoal}
+                onUnpin={() => goals.setActiveGoal(null)}
+              />
+            </div>
+          </div>
+
+          {/* ---------------- Right column (5 of 12) ---------------- */}
+          <div className="flex flex-col gap-4 md:grid md:grid-cols-2 md:gap-4 lg:col-span-5 lg:flex lg:flex-col lg:gap-5">
+            <div data-entrance>
+              <AudioMixer mixer={mixer} className="h-full" />
+            </div>
+            <div data-entrance>
+              <GoalQueue queue={goals} />
+            </div>
+          </div>
+        </div>
+
+        <footer className="mt-6 flex flex-col items-center justify-between gap-2 border-t border-line/50 pt-5 text-[0.68rem] text-muted sm:flex-row lg:mt-8">
+          <p>
+            Goals and preferences stay on this device. Presence is live, in memory, never
+            written to a database.
+            <span className="ml-1.5 opacity-60">· build {buildId}</span>
+          </p>
+          <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+            <kbd className="rounded border border-line/80 bg-elevated/60 px-1.5 py-0.5 font-mono text-[0.62rem] text-ink">
+              Space
+            </kbd>
+            start / pause
+            <span className="text-line" aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={() => setSessionOpen(true)}
+              className="underline decoration-line underline-offset-2 transition-colors hover:text-ink"
+            >
+              Session &amp; invites
+            </button>
+            <span className="text-line" aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              className="underline decoration-line underline-offset-2 transition-colors hover:text-ink"
+            >
+              Settings
+            </button>
+          </p>
+        </footer>
+      </main>
+
+      <MobileControlBar timer={timer} />
+
+      <SessionSheet
+        open={sessionOpen}
+        onClose={() => setSessionOpen(false)}
+        timer={timer}
+        room={room}
+        realtime={realtime}
+        door={host}
+        displayName={displayName}
+        onFollowSprint={followSprint}
+        onNotice={setNotice}
+      />
+
+      <SettingsSheet
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        name={displayName}
+        onRename={handleRename}
+        avatarId={sessionId}
+        theme={theme}
+        onThemeChange={setTheme}
+        timer={timer}
+        prefs={preferences.prefs}
+        setPref={preferences.setPref}
+        resetSection={preferences.resetSection}
+        systemReducedMotion={preferences.systemReducedMotion}
+        mixer={mixer}
+        buildId={buildId}
+      />
+
+      <KnockToast knocks={host.knocks} onAccept={host.accept} onDecline={host.decline} />
+
+      <Onboarding
+        open={showOnboarding}
+        initialName={displayName}
+        initialRoomId={roomId}
+        initialMinutes={timer.mode.minutes}
+        onComplete={finishOnboarding}
+        onSkip={skipOnboarding}
+      />
+
+      {landingVisible && parsedInvite ? (
+        <InviteLanding
+          parsed={parsedInvite}
+          state={guest.state}
+          displayName={displayName}
+          onRequest={(payload) => guest.requestJoin(payload)}
+          onDismiss={dismissInvite}
+        />
+      ) : null}
+
+      {/* Completion toast */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex justify-center px-4 md:bottom-8">
+        {notice ? <Toast key={notice.id} title={notice.title} body={notice.body} /> : null}
+      </div>
+    </div>
+  );
+}
+
+/** Small self-animating confirmation toast. */
+function Toast({ title, body }) {
+  const ref = useRef(null);
+
+  useGSAP(
+    () => {
+      if (!ref.current) return;
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduced) return;
+      gsap
+        .timeline()
+        .fromTo(
+          ref.current,
+          { y: 18, opacity: 0, scale: 0.97 },
+          { y: 0, opacity: 1, scale: 1, duration: 0.45, ease: 'power3.out' },
+        )
+        .to(ref.current, { opacity: 0, y: -8, duration: 0.4, ease: 'power2.in', delay: 4.4 });
+    },
+    { scope: ref },
+  );
+
+  return (
+    <div
+      ref={ref}
+      role="status"
+      aria-live="polite"
+      className="pointer-events-auto flex items-center gap-3 rounded-2xl border border-line/80 bg-surface/95 px-4 py-3 shadow-lift backdrop-blur-xl theme-tween"
+    >
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent/15 text-accent">
+        <CheckCircle2 className="h-4 w-4" strokeWidth={2.4} aria-hidden="true" />
+      </span>
+      <div>
+        <p className="text-[0.82rem] font-semibold leading-tight text-ink">{title}</p>
+        <p className="mt-0.5 text-[0.7rem] text-muted">{body}</p>
+      </div>
+    </div>
+  );
+}
