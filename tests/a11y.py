@@ -9,6 +9,7 @@ serious ones are impossible to miss.
 import asyncio
 import json
 import os
+import re
 import sys
 
 from playwright.async_api import async_playwright
@@ -122,6 +123,11 @@ async def main():
                 await page.get_by_role("button", name="Sign in or create an account").click()
                 await page.wait_for_timeout(900)
                 await run_axe(page, "account screen")
+
+                # the theme menu, open, is a second surface with its own focus order
+                await page.get_by_role("button", name=re.compile("^Colour theme")).click()
+                await page.wait_for_timeout(500)
+                await run_axe(page, "account screen, theme menu open")
             await ctx.close()
 
         # ------------------------------------------------------- report the detail

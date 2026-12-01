@@ -132,8 +132,9 @@ profiles, no sessions, no rows anyone could query later.
 
 * **Two ways in** — email + password, or a one-time magic link.
 * **The page itself** — one centred column, a serif statement, fields that are
-  lines rather than boxes, and the theme switcher in the corner so the page can be
-  recoloured without leaving it. The guest link sits at the bottom, always.
+  lines rather than boxes. The theme control is a single swatch in the top left
+  that opens the three palettes only when you press it, then folds away again; the
+  guest link sits at the bottom, always.
 * **Confirm email is on.** A fresh signup shows *Check your inbox* instead of
   dropping you into a session; you finish by clicking the link.
 * **Magic links are PKCE.** The link only completes in the browser that asked
@@ -260,9 +261,9 @@ to everything. Tailwind gets two families: `font-display` and `font-ui`.
 ## Verification
 
 `npm run verify` runs six browser suites against the built app (`tests/`, ~2½ minutes):
-core flows (15), settings (18), accounts (17), security/adversarial (15),
-production/serving (21) and accessibility via axe-core (8). The last full pass was
-**94/94** on build `20261201090814`; the detailed report with findings and residual
+core flows (15), settings (18), accounts (18), security/adversarial (15),
+production/serving (21) and accessibility via axe-core (9). The last full pass was
+**96/96** on build `20261201094704`; the detailed report with findings and residual
 risks is [`QA-REPORT.md`](./QA-REPORT.md).
 
 The accounts suite never creates a user: the failure paths (wrong password, bad

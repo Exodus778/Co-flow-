@@ -18,7 +18,7 @@ import { useGSAP } from '@gsap/react';
 import { ArrowRight, Eye, EyeOff, Mail, MailCheck, X } from 'lucide-react';
 import { MIN_PASSWORD_LENGTH, passwordStrength } from '../hooks/useAuth.js';
 import { BrandMark } from './icons/index.jsx';
-import ThemeSwitcher from './ThemeSwitcher.jsx';
+import { ThemeDropdown } from './ThemeSwitcher.jsx';
 import { NAME_MAX_LENGTH } from '../lib/sanitize.js';
 
 gsap.registerPlugin(useGSAP);
@@ -148,6 +148,8 @@ export default function AuthScreen({
 
     const onKeyDown = (event) => {
       if (event.key === 'Escape') {
+        /* A popover inside the page closes on its own Escape first. */
+        if (event.target instanceof Element && event.target.closest('[data-escape-layer]')) return;
         event.stopPropagation();
         closeRef.current?.();
         return;
@@ -296,7 +298,7 @@ export default function AuthScreen({
 
         <div className="relative grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 py-3.5 sm:px-8 sm:py-4">
           <div className="justify-self-start">
-            <ThemeSwitcher theme={theme} onChange={onThemeChange} compact />
+            <ThemeDropdown theme={theme} onChange={onThemeChange} />
           </div>
 
           <div className="flex items-center justify-center gap-2.5 justify-self-center">

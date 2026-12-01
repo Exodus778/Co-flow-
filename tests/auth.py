@@ -108,10 +108,23 @@ async def main():
         visible = await surface.locator("input[type=text][name=new-password]").count()
         check("password reveal toggles the field type", visible == 1)
 
+        picker = surface.get_by_role("button", name=re.compile("^Colour theme"))
+        hidden = await surface.get_by_role("button", name="Matcha", exact=True).count()
+        check("the theme picker stays collapsed until it is asked", hidden == 0, f"visible options={hidden}")
+
+        await picker.click()
+        await page.wait_for_timeout(400)
         await surface.get_by_role("button", name="Matcha", exact=True).click()
         await page.wait_for_timeout(900)
         themed = await page.evaluate("() => document.documentElement.dataset.theme")
-        check("the theme switches from the account page itself", themed == "matcha", themed)
+        collapsed = await surface.get_by_role("button", name="Matcha", exact=True).count()
+        check(
+            "picking a theme applies it and folds the picker away",
+            themed == "matcha" and collapsed == 0,
+            f"{themed}, options still visible={collapsed}",
+        )
+        await picker.click()
+        await page.wait_for_timeout(300)
         await surface.get_by_role("button", name="Midnight", exact=True).click()
         await page.wait_for_timeout(700)
 
