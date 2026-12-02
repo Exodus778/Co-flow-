@@ -201,6 +201,11 @@ class CoFlowHandler(SimpleHTTPRequestHandler):
         target = os.path.join(ROOT, path.lstrip("/"))
         if not os.path.exists(target) and "." not in os.path.basename(path):
             target = os.path.join(ROOT, "index.html")
+        # A bare "/" resolves to the site directory, same as in do_GET. Without
+        # this, HEAD / opens a directory and answers 404, which is what health
+        # checks and fetch prefetches ask for first.
+        if os.path.isdir(target):
+            target = os.path.join(target, "index.html")
         self._send_file(target, head_only=True)
 
     def log_message(self, fmt: str, *args) -> None:
