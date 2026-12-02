@@ -432,7 +432,7 @@ Four changes, in the order they mattered:
    and 7 kB on the wire, but at 150 ms of latency the round trip costs more than
    the bytes. `npm run publish` inlines it and the render-blocking request stops
    existing. The file stays on disk, so the single-file preview still resolves.
-2. **Brotli, precompressed at publish time.** `scripts_precompress.mjs` writes
+2. **Brotli, precompressed at publish time.** `scripts/precompress.mjs` writes
    `.br` next to every asset; `serve.py` prefers it when the browser offers `br`
    and gzips on the fly for anything else. The entry bundle lands at 101 kB
    instead of 125 kB.
