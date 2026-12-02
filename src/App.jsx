@@ -17,6 +17,7 @@ import { CheckCircle2 } from 'lucide-react';
 import TopNav from './components/TopNav.jsx';
 import RoomSelector from './components/RoomSelector.jsx';
 import RoomHeader from './components/RoomHeader.jsx';
+import RoomChat from './components/RoomChat.jsx';
 import TimerPanel from './components/TimerPanel.jsx';
 import ActiveGoalSpotlight from './components/ActiveGoalSpotlight.jsx';
 import AudioMixer from './components/AudioMixer.jsx';
@@ -139,6 +140,7 @@ export default function App() {
   const [sessionOpen, setSessionOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
   /* The door */
 
   /*
@@ -468,6 +470,10 @@ export default function App() {
     [host, privateTopic, leaveGuestTopic],
   );
 
+  // Chat exists only behind a door. A public topic accepts strangers, and a
+  // message from a stranger would outlive the person who wrote it.
+  const chatAvailable = Boolean(privateTopic) || Boolean(host.invite);
+
   // Everything the room header needs. Peers are whoever is actually on the
   // channel, self included, so an empty room reads as empty.
   const presence = useMemo(() => {
@@ -497,6 +503,11 @@ export default function App() {
     privateTopic,
     timer.mode.minutes,
   ]);
+
+  /* Closing the door takes the conversation with it. */
+  useEffect(() => {
+    if (!chatAvailable) setChatOpen(false);
+  }, [chatAvailable]);
 
   /* Persist the room choice. */
   useEffect(() => {
@@ -603,6 +614,13 @@ export default function App() {
         return;
       }
 
+      // C: the room chat. Only rooms behind a door have one.
+      if (event.key.toLowerCase() === 'c' && chatAvailable) {
+        event.preventDefault();
+        setChatOpen((current) => !current);
+        return;
+      }
+
       // ?: the whole vocabulary, in one place.
       if (event.key === '?') {
         event.preventDefault();
@@ -623,6 +641,7 @@ export default function App() {
     handleSelectRoom,
     theme,
     setTheme,
+    chatAvailable,
   ]);
 
   /* A tiny, opt-in debug surface: `?debug=1` exposes transport state for tests. */
@@ -636,6 +655,7 @@ export default function App() {
       peers: realtime.peers.map((peer) => ({ name: peer.name, self: peer.isSelf, endsAt: peer.sprintEndsAt })),
       remote: realtime.remotePeers.length,
       door: { status: host.doorStatus, invite: host.invite?.code?.slice(0, 10) ?? null, knocks: host.knocks.length, topic: host.topic },
+      chat: { available: chatAvailable, open: chatOpen, count: realtime.messages.length },
       guest: { state: guest.state, admission: Boolean(guest.admission), privateTopic },
     };
   });
@@ -692,6 +712,19 @@ export default function App() {
             <div data-entrance>
               <RoomHeader room={room} presence={presence} />
             </div>
+
+            {chatAvailable ? (
+              <div data-entrance>
+                <RoomChat
+                  open={chatOpen}
+                  onToggle={() => setChatOpen(true)}
+                  onClose={() => setChatOpen(false)}
+                  messages={realtime.messages}
+                  onSend={realtime.sendChat}
+                  disabled={!realtime.isLive}
+                />
+              </div>
+            ) : null}
 
             {realtime.joinableSprint && !timer.isRunning ? (
               <SprintSyncBanner

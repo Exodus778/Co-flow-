@@ -12,6 +12,7 @@ const SHORTCUTS = [
   { keys: ['1', '2', '3', '4'], label: `Switch room (${ROOMS.map((room) => room.name).join(', ')})` },
   { keys: ['T'], label: `Next theme (${THEMES.map((theme) => theme.name).join(', ')})` },
   { keys: ['G'], label: 'Jump to the goal field' },
+  { keys: ['C'], label: 'Room chat, in rooms behind a door' },
   { keys: [','], label: 'Open settings' },
   { keys: ['Esc'], label: 'Close whatever is open' },
   { keys: ['?'], label: 'This list' },

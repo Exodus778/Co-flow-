@@ -1,6 +1,6 @@
 """The room itself: door, onboarding, host and guest, synced sprints, the clock."""
 
-import asyncio, re, sys
+import asyncio, json, re, sys
 from playwright.async_api import async_playwright
 
 from _harness import BASE, CHROME as CH, LAUNCH_ARGS, check, summarise
@@ -47,6 +47,7 @@ async def main():
         await f.get_by_role("button", name="50", exact=True).click()
         await f.screenshot(path="/home/user/shots/v2-onboarding-3.png")
         await f.get_by_role("button", name="Start focusing").click(); await f.wait_for_timeout(900)
+        check("a public room has no room chat", await f.get_by_role("button", name="Room chat").count() == 0)
         check("onboarding completes into a sprint", await f.locator("#onboarding-name").count() == 0 and "50:00" in await f.locator('[role="timer"]').inner_text())
         check("chosen room applied", "Rainy Library" in await f.locator("h1").first.inner_text())
 
@@ -71,6 +72,30 @@ async def main():
         check("both on the same private topic", da.get("topic") == dbb.get("topic") and da.get("topic") is not None)
         check("mutual presence", [q["name"] for q in da["peers"]] == ["Ada","Maya"] and [q["name"] for q in dbb["peers"]] == ["Maya","Ada"])
         check("guest landing closed", await B.locator("text=YOU’RE INVITED").count() == 0 and await B.locator("text=YOU'RE INVITED").count() == 0)
+
+        # ---------- 2b. room chat, behind the door only ----------
+        check("a private room offers room chat", await A.get_by_role("button", name="Room chat").count() == 1)
+        await A.get_by_role("button", name="Room chat").click(); await A.wait_for_timeout(400)
+        await A.get_by_label("Message the room").fill("second wind")
+        await A.get_by_role("button", name="Send").click(); await A.wait_for_timeout(1600)
+        await B.get_by_role("button", name="Room chat").click(); await B.wait_for_timeout(900)
+        said = await B.locator("[data-chat-message]").last.inner_text()
+        check("the line reached the guest", "second wind" in said, said.replace("\n", " / "))
+        await B.get_by_label("Message the room").fill("<script>alert(1)</script>on it")
+        await B.get_by_role("button", name="Send").click(); await B.wait_for_timeout(1600)
+        answer = await A.locator("[data-chat-message]").last.inner_text()
+        check("the guest can answer", "on it" in answer, answer.replace("\n", " / "))
+        check(
+            "markup in a message is stripped, not run",
+            "<script" not in answer
+            and await A.locator("[data-chat-list] script").count() == 0
+            and await A.locator("[data-chat-list] img").count() == 0,
+            answer.replace("\n", " / "),
+        )
+        check("the host's own line is in their list too", (await dbg(A))["chat"]["count"] >= 2, json.dumps((await dbg(A))["chat"]))
+        await A.get_by_role("button", name="Close room chat").click()
+        await B.get_by_role("button", name="Close room chat").click()
+        await A.wait_for_timeout(300)
 
         # ---------- 3. synced sprint ----------
         await A.get_by_role("button", name=re.compile("Start (focus )?sprint")).click(); await A.wait_for_timeout(1800)

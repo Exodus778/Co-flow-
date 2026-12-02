@@ -108,6 +108,15 @@ clamped on arrival. Peers see each other's clocks and can follow any live sprint
 An empty room looks empty: there are no invented people in it, and the card says
 "waiting for company" rather than filling the space with strangers.
 
+**Room chat, behind the door only.** Invite-only rooms carry a chat card under the
+room name, on `C` or the pill. It is ephemeral in the same way everything else
+here is: text rides the room's own broadcast channel, is capped at 240 characters,
+stripped of markup, rate limited to five lines per ten seconds, and the list is
+bounded at sixty. Nothing is stored, so there is no history to rejoin and nothing
+to moderate later, and the card says so. Public rooms have no chat at all, because
+anyone can open one and a stranger's line would outlive them. Closing the door or
+rotating the invite takes the conversation with it.
+
 **Settings**, a gear in the header (or the `,` key) opens one sheet that decides
 how CoFlow *starts*: display name, theme and a less-motion switch, the default
 focus length and what a break does, which cues make a sound, whether ambience
@@ -333,6 +342,7 @@ src/
     icons/index.jsx          brand mark + 14 custom glyphs (24px, 1.75 stroke)
     illustrations.jsx        empty-state drawings, same vocabulary
     Avatar.jsx               hashed identity pucks (contrast-checked ink)
+    RoomChat.jsx             ephemeral chat card, invite-only rooms
     SessionSheet.jsx         length, live sprints, invite door
     SettingsSheet.jsx        name, appearance, sprint rules, sound, data, about
     ShortcutSheet.jsx        the keyboard vocabulary, on `?`
@@ -463,10 +473,10 @@ performance edges, and the handful of product decisions still open.
 ## Verification
 
 `npm run verify` runs seven browser suites against the built app (`tests/`, ~3
-minutes): core flows (16), settings (22), accounts (44), security/adversarial (15),
+minutes): core flows (22), settings (22), accounts (44), security/adversarial (15),
 production/serving (25), accessibility via axe-core (10) and the returning-user
-pass (31). The last full pass was **163/163, 0/7 suites failing** on build
-20261202075007; the detailed report with findings and residual risks is
+pass (31). The last full pass was **169/169, 0/7 suites failing** on build
+20261202094604; the detailed report with findings and residual risks is
 [`docs/QA-REPORT.md`](./docs/QA-REPORT.md). `.github/workflows/verify.yml` runs the same
 seven suites on every push, with Chromium only.
 

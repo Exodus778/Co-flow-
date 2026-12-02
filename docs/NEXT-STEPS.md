@@ -59,7 +59,7 @@ happened is a thumb on glass: reach to the mixer, the bottom bar against a home
 indicator, a sprint started one handed. Effort: an hour with a device and a list
 of what felt wrong.
 
-**4. Background ambience on real hardware.**
+**5. Background ambience on real hardware.**
 The switch works in Chromium: hidden, the clock keeps running and the crackle
 still lands irregularly because it is queued ahead. What no test here can prove is
 the rest of the world: Chrome on Android with the screen off, Safari refusing as
@@ -67,27 +67,27 @@ documented, a Bluetooth headset taking the audio route in the middle of a block,
 and the battery cost of an hour of brown noise on a laptop. Effort: an afternoon
 with two devices and a stopwatch.
 
-**5. A smaller animation layer, or none.**
+**6. A smaller animation layer, or none.**
 The bundle is now 101 kB of brotli and 720 ms of the 928 ms to DOM ready on a
 throttled phone. GSAP is the largest single dependency and it is doing entrances,
 a streak pop and a sheet slide. CSS transitions and `prefers-reduced-motion` do
 most of that already. Effort: two days, with a re-measure of the same script.
 *Where:* `BottomSheet.jsx`, `ActiveGoalSpotlight.jsx`, `App.jsx` timeline.
 
-**5. Sync, or say never.**
+**7. Sync, or say never.**
 Item 4 of the old list is answered on the door: an account buys a name and its
 colour, nothing else. The remaining decision is whether that is permanent. If it
 is, one sentence in the README closes it. If it is not, `profiles` and `goals`
 tables with row level security, an explicit opt in, and an honest rewrite of the
 no-tracking paragraph. Effort: one sentence, or a week.
 
-**6. An update prompt that is not a reload.**
+**8. An update prompt that is not a reload.**
 The service worker swaps caches on activation and the staleness guard reloads a
 stale document once. A sprint in progress reloads with it. A quiet "a new version
 is ready, it will apply after this block" would respect the timer. Effort: half a
 day. *Where:* `public/sw.js`, `index.html` guard, a small banner.
 
-**7. The export, scheduled.**
+**9. The export, scheduled.**
 Export is a button. Nobody presses it. A weekly reminder in Settings, or an
 automatic export whenever the goal log passes a threshold, would make the promise
 real for people who never open that section. Effort: half a day.
@@ -96,21 +96,28 @@ real for people who never open that section. Effort: half a day.
 
 ## P2, worth considering later
 
-**13. Empty rooms, honestly.** Done: the invented cast is gone from the codebase,
+**10. Room chat, if it earns a wider door.** Shipped as ephemeral text in
+invite-only rooms: no table, no history, muted by nature because it only exists
+between people the host let in. What is deliberately not there is persistence,
+search, or chat in public rooms, and each of those is a moderation decision rather
+than a feature. If people ask for history, that is the moment to price it properly:
+a table, row level security, retention and a reporting path.
+
+**11. Empty rooms, honestly.** Done: the invented cast is gone from the codebase,
 and an empty room says it is waiting for company rather than filling itself with
 strangers. What is left is a product call, not code: whether a first run should
 show a preview of a busy room, clearly labelled, for people who have never seen
 body doubling work.
 
-**14. A sprint recap.** When a block ends: the focus you held, the minutes, the
+**12. A sprint recap.** When a block ends: the focus you held, the minutes, the
 streak, in the same paper type as the door, with a save-as-image. Shareable
 without being a leaderboard.
 
-**15. Room material for sound.** Themes already retune the cues. Rooms could go
+**13. Room material for sound.** Themes already retune the cues. Rooms could go
 one step further: a library chime quieter than a studio one, so the room you are
 in is audible in a way you cannot quite name.
 
-**16. Start together.** Hosts can invite, approve and end. A "start now" that
+**14. Start together.** Hosts can invite, approve and end. A "start now" that
 offers the whole room a synchronised sprint is the natural next move, and the
 sprint sync banner already knows how to follow one.
 

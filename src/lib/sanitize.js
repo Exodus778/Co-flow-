@@ -7,6 +7,7 @@
 
 export const GOAL_MAX_LENGTH = 80;
 export const NAME_MAX_LENGTH = 18;
+export const CHAT_MAX_LENGTH = 240;
 
 const DANGEROUS_ELEMENTS = /<(script|style|iframe|object|embed|svg|math|template)\b[\s\S]*?(<\/\1\s*>|$)/gi;
 const TAG_LIKE = /<[^>]*>?/g; // strips tags (incl. truncated "<script")
@@ -49,6 +50,11 @@ export function sanitizeGoal(input) {
 export function sanitizeDisplayName(input) {
   const cleaned = sanitizeText(input, NAME_MAX_LENGTH).replace(/[^\p{L}\p{N} ._-]/gu, '');
   return cleaned.trim();
+}
+
+/** Room chat: one line, 240 characters, no markup. Links are not linkified. */
+export function sanitizeChat(input) {
+  return sanitizeText(input, CHAT_MAX_LENGTH);
 }
 
 /** True when the sanitized goal is displayable. */

@@ -14,7 +14,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getSessionId, initialsOf, isRealtimeConfigured, roomTopic } from '../lib/realtime.js';
-import { sanitizeDisplayName, sanitizeGoal } from '../lib/sanitize.js';
+import { CHAT_MAX_LENGTH, sanitizeChat, sanitizeDisplayName, sanitizeGoal } from '../lib/sanitize.js';
 import { createId } from '../lib/id.js';
 
 export const CONNECTION = Object.freeze({
@@ -33,6 +33,13 @@ const MAX_MINUTES = 180;
 
 const EVENT_TTL_MS = 9000;
 const TRACK_DEBOUNCE_MS = 200;
+
+/* Chat limits. They apply to typing, not to receiving: a hostile peer can send
+   faster than this and the list stays bounded anyway. */
+const CHAT_MAX_MESSAGES = 60;
+const CHAT_WINDOW_MS = 10000;
+const CHAT_MAX_PER_WINDOW = 5;
+const CHAT_MIN_GAP_MS = 500;
 
 const clampMinutes = (value, fallback) => {
   const numeric = Number(value);
@@ -90,6 +97,8 @@ export function useRealtimeRoom({ client = null, roomId, topic, identity }) {
   );
   const [rawPeers, setRawPeers] = useState([]);
   const [lastEvent, setLastEvent] = useState(null);
+  const [messages, setMessages] = useState([]);
+  const sentAtRef = useRef([]);
 
   const channelRef = useRef(null);
   const statusRef = useRef(status);
@@ -123,6 +132,18 @@ export function useRealtimeRoom({ client = null, roomId, topic, identity }) {
       .on('presence', { event: 'sync' }, () => {
         if (cancelled) return;
         setRawPeers(collectPeers(channel.presenceState(), sessionId));
+      })
+      .on('broadcast', { event: 'chat' }, ({ payload }) => {
+        if (cancelled) return;
+        const text = sanitizeChat(payload?.text);
+        if (!text) return;
+        const entry = {
+          id: createId(),
+          name: sanitizeDisplayName(payload?.name) || 'Guest',
+          text,
+          at: Date.now(),
+        };
+        setMessages((current) => [...current, entry].slice(-CHAT_MAX_MESSAGES));
       })
       .on('broadcast', { event: 'checkoff' }, ({ payload }) => {
         if (cancelled) return;
@@ -165,6 +186,12 @@ export function useRealtimeRoom({ client = null, roomId, topic, identity }) {
     // `channelTopic` changes when an invite is created, rotated or closed.
   }, [client, channelTopic, sessionId]);
 
+  /* A new topic is a new room, so the conversation from the old one goes. */
+  useEffect(() => {
+    setMessages([]);
+    sentAtRef.current = [];
+  }, [channelTopic]);
+
   /* Re-track when identity changes */
   useEffect(() => {
     identityRef.current = identity;
@@ -195,6 +222,47 @@ export function useRealtimeRoom({ client = null, roomId, topic, identity }) {
       .catch(() => {
         /* realtime is best-effort */
       });
+  }, []);
+
+  /**
+   * Send one line to the room. Returns a reason when it does not go, so the
+   * panel can say why rather than swallowing the keystroke.
+   */
+  const sendChat = useCallback((draft) => {
+    const channel = channelRef.current;
+    if (!channel || statusRef.current !== CONNECTION.live) return { ok: false, reason: 'offline' };
+
+    const text = sanitizeChat(draft);
+    if (!text) return { ok: false, reason: 'empty' };
+
+    const now = Date.now();
+    const recent = sentAtRef.current.filter((at) => now - at < CHAT_WINDOW_MS);
+    if (recent.length >= CHAT_MAX_PER_WINDOW) return { ok: false, reason: 'rate' };
+    if (recent.length > 0 && now - recent[recent.length - 1] < CHAT_MIN_GAP_MS) {
+      return { ok: false, reason: 'rate' };
+    }
+    sentAtRef.current = [...recent, now];
+
+    const entry = {
+      id: createId(),
+      name: sanitizeDisplayName(identityRef.current?.name) || 'You',
+      text,
+      at: now,
+      isSelf: true,
+    };
+    setMessages((current) => [...current, entry].slice(-CHAT_MAX_MESSAGES));
+
+    channel
+      .send({
+        type: 'broadcast',
+        event: 'chat',
+        payload: { name: sanitizeDisplayName(identityRef.current?.name) || 'Guest', text: text.slice(0, CHAT_MAX_LENGTH) },
+      })
+      .catch(() => {
+        /* realtime is best-effort */
+      });
+
+    return { ok: true };
   }, []);
 
   /* Derived */
@@ -239,6 +307,8 @@ export function useRealtimeRoom({ client = null, roomId, topic, identity }) {
     /** The sprint that finishes first, what the banner offers to join. */
     joinableSprint: liveSprints[0] ?? null,
     lastEvent,
+    messages,
+    sendChat,
     announceCheckoff,
   };
 }
