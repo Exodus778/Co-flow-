@@ -52,6 +52,18 @@ noise, filtered rain, café murmur, a fireplace with randomly scheduled crackle,
 night wind with two slow LFOs, and a 40 Hz binaural beat). No audio files, no
 network, unlocked on first gesture.
 
+**Background ambience**, off by default: one switch in Settings, Sound, keeps the
+mix playing while CoFlow sits in another tab or window, until you mute it. The
+default is deliberately the opposite, because sound from a page nobody is looking
+at reads as a bug and a laptop in a bag should not keep a fire going. What makes
+it work is small and specific: the crackle is now queued one and a half seconds
+ahead on the audio clock instead of fired whenever a timer happens to run, since
+hidden tabs have their timers clamped to about a second and the old version turned
+into a metronome. The mix also registers a media session, so the machine's own
+widget shows "CoFlow ambience" with a working pause. Phones stop it when you leave
+the app, closing the tab ends it, and the setting says so rather than promising
+something Safari cannot do.
+
 **Cues**, seven short tones from the same oscillator bench: sprint end, goal
 checked, sprint start, pause, resume, a knock at the door, and someone joining.
 The palette follows the theme, so Midnight, Matcha and Paper each sound like
@@ -74,8 +86,8 @@ online.
 
 **Settings**, a gear in the header (or the `,` key) opens one sheet that decides
 how CoFlow *starts*: display name, theme and a less-motion switch, the default
-focus length and what a break does, which cues make a sound, and what is stored
-versus shared. Changes save on interaction, there is no Save button to forget,
+focus length and what a break does, which cues make a sound, whether ambience
+outlives the tab, and what is stored versus shared. Changes save on interaction, there is no Save button to forget,
 and each section has its own Reset. It deliberately does **not** duplicate the
 theme switcher or the volume sliders, which stay where you reach for them
 mid-sprint: settings owns defaults, the room owns the moment.
@@ -430,8 +442,8 @@ performance edges, and the handful of product decisions still open.
 `npm run verify` runs seven browser suites against the built app (`tests/`, ~3
 minutes): core flows (16), settings (22), accounts (44), security/adversarial (15),
 production/serving (23), accessibility via axe-core (10) and the returning-user
-pass (26). The last full pass was **156/156, 0/7 suites failing** on build
-20261201140507; the detailed report with findings and residual risks is
+pass (31). The last full pass was **161/161, 0/7 suites failing** on build
+20261202063711; the detailed report with findings and residual risks is
 [`QA-REPORT.md`](./QA-REPORT.md). `.github/workflows/verify.yml` runs the same
 seven suites on every push, with Chromium only.
 

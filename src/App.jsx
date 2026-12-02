@@ -204,7 +204,7 @@ export default function App() {
   }, []);
 
   const timer = usePomodoro({ onComplete: handleSprintComplete, prefs: preferences.prefs });
-  const mixer = useAmbientAudio();
+  const mixer = useAmbientAudio({ keepPlaying: preferences.prefs.keepPlaying });
   const goals = useGoals();
 
   const { toggle: toggleTimer, adoptSprint, scheduleSprint, setMinutes } = timer;
@@ -732,7 +732,14 @@ export default function App() {
           {/* ---------------- Right column (5 of 12) ---------------- */}
           <div className="flex flex-col gap-5 md:grid md:grid-cols-2 md:gap-5 lg:col-span-5 lg:flex lg:flex-col lg:gap-6">
             <div data-entrance>
-              <AudioMixer mixer={mixer} className="h-full" />
+              <AudioMixer
+                mixer={mixer}
+                keepPlaying={preferences.prefs.keepPlaying}
+                onKeepPlaying={() =>
+                  preferences.setPref('keepPlaying', !preferences.prefs.keepPlaying)
+                }
+                className="h-full"
+              />
             </div>
             <div data-entrance>
               <GoalQueue queue={goals} />

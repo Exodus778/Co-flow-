@@ -13,6 +13,19 @@
 
 let sharedContext = null;
 
+/**
+ * What the engine last decided to do with the clock. Exposed because "did the
+ * tab keep playing?" is otherwise unanswerable from outside, and because the
+ * browser suite deserves a straight answer rather than a proxy for one.
+ */
+function markState(state) {
+  try {
+    window.__coflowAudio = state;
+  } catch {
+    /* no window, no matter */
+  }
+}
+
 export function isAudioSupported() {
   if (typeof window === 'undefined') return false;
   return Boolean(window.AudioContext || window.webkitAudioContext);
@@ -47,6 +60,7 @@ export function suspendAudio() {
   if (!ctx || ctx.state !== 'running') return;
   try {
     ctx.suspend();
+    markState('suspended');
   } catch {
     /* a browser that refuses just keeps playing */
   }
@@ -58,6 +72,7 @@ export function wakeAudio() {
   if (!ctx || ctx.state !== 'suspended') return;
   try {
     ctx.resume();
+    markState('running');
   } catch {
     /* the next gesture will do it */
   }
@@ -301,42 +316,59 @@ export function createAmbientGraph(ctx, volumes = {}) {
   // source with a 40 to 90 ms envelope, so nothing loops and nothing repeats.
   const crackleBuffer = createNoiseBuffer(ctx, 'white');
   let fireTimer = null;
+
+  /*
+   * Crackles are queued on the audio clock, not fired whenever a timer happens
+   * to run. A hidden tab has its timers clamped to about a second, and the old
+   * version of this turned into a metronome the moment CoFlow went into the
+   * background. Queuing a second and a half ahead keeps the rhythm irregular
+   * even when the timer is late, which is what makes background ambience
+   * sound like a fire rather than a clock.
+   */
+  let crackleAt = 0;
+
+  const playCrackleAt = (at) => {
+    try {
+      const burst = ctx.createBufferSource();
+      burst.buffer = crackleBuffer;
+      const band = ctx.createBiquadFilter();
+      band.type = 'bandpass';
+      band.frequency.value = 900 + Math.random() * 2600;
+      band.Q.value = 1.4 + Math.random() * 3;
+      const envelope = ctx.createGain();
+      const length = 0.04 + Math.random() * 0.05;
+      const peak = 0.05 + Math.random() * 0.16;
+      envelope.gain.setValueAtTime(0.0001, at);
+      envelope.gain.exponentialRampToValueAtTime(peak, at + 0.006);
+      envelope.gain.exponentialRampToValueAtTime(0.0001, at + length);
+      burst.connect(band).connect(envelope).connect(fireGain);
+      burst.start(at, Math.random() * 4);
+      burst.stop(at + length + 0.02);
+      burst.onended = () => {
+        try {
+          burst.disconnect();
+          band.disconnect();
+          envelope.disconnect();
+        } catch {
+          /* noop */
+        }
+      };
+    } catch {
+      /* context may be closing */
+    }
+  };
+
+  /* Fill the next window, then come back for more. */
   const scheduleCrackle = () => {
     if (disposed) return;
-    const delay = 120 + Math.random() * 900;
-    fireTimer = window.setTimeout(() => {
-      if (disposed) return;
-      try {
-        const now = ctx.currentTime;
-        const burst = ctx.createBufferSource();
-        burst.buffer = crackleBuffer;
-        const band = ctx.createBiquadFilter();
-        band.type = 'bandpass';
-        band.frequency.value = 900 + Math.random() * 2600;
-        band.Q.value = 1.4 + Math.random() * 3;
-        const envelope = ctx.createGain();
-        const length = 0.04 + Math.random() * 0.05;
-        const peak = 0.05 + Math.random() * 0.16;
-        envelope.gain.setValueAtTime(0.0001, now);
-        envelope.gain.exponentialRampToValueAtTime(peak, now + 0.006);
-        envelope.gain.exponentialRampToValueAtTime(0.0001, now + length);
-        burst.connect(band).connect(envelope).connect(fireGain);
-        burst.start(now, Math.random() * 4);
-        burst.stop(now + length + 0.02);
-        burst.onended = () => {
-          try {
-            burst.disconnect();
-            band.disconnect();
-            envelope.disconnect();
-          } catch {
-            /* noop */
-          }
-        };
-      } catch {
-        /* context may be closing */
-      }
-      scheduleCrackle();
-    }, delay);
+    const now = Number.isFinite(ctx.currentTime) ? ctx.currentTime : 0;
+    if (crackleAt < now) crackleAt = now;
+    const horizon = now + 1.5;
+    while (crackleAt < horizon) {
+      crackleAt += 0.12 + Math.random() * 0.9;
+      playCrackleAt(crackleAt);
+    }
+    fireTimer = window.setTimeout(scheduleCrackle, 700);
   };
   scheduleCrackle();
 
@@ -453,6 +485,9 @@ export function createAmbientGraph(ctx, volumes = {}) {
 
   /* ---------------------------------- API ----------------------------------- */
 
+  /* From here on there is a live graph, and that is worth being able to see. */
+  markState('running');
+
   const channelGains = {
     brown: brownGain,
     rain: rainGain,
@@ -464,6 +499,15 @@ export function createAmbientGraph(ctx, volumes = {}) {
 
   return {
     master,
+
+    /** What the clock is doing right now, for tests and for `?debug=1`. */
+    state: () => {
+      try {
+        return ctx.state;
+      } catch {
+        return 'closed';
+      }
+    },
 
     /** @param {'brown'|'rain'|'cafe'|'fire'|'wind'|'binaural'} id @param {number} volume 0 to 100 */
     setVolume(id, volume) {
@@ -511,6 +555,7 @@ export function createAmbientGraph(ctx, volumes = {}) {
       } catch {
         /* no-op */
       }
+      markState('closed');
     },
   };
 }

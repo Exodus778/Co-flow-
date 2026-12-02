@@ -110,7 +110,7 @@ function validateStoredMixer(value) {
   return { volumes, muted: value.muted === true };
 }
 
-export function useAmbientAudio() {
+export function useAmbientAudio({ keepPlaying = false } = {}) {
   const [initial] = useState(() =>
     readStorage(STORAGE_KEYS.mixer, validateStoredMixer, {
       volumes: { ...DEFAULT_VOLUMES },
@@ -259,16 +259,80 @@ export function useAmbientAudio() {
 
   const activeCount = CHANNEL_IDS.filter((id) => (volumes[id] ?? 0) > 0).length;
 
-  /* A hidden tab should not hum to an empty room, nor cook a laptop in a bag. */
+  /*
+   * What a hidden tab does with the sound.
+   *
+   * By default it stops: a page nobody is looking at should not hum, and a
+   * laptop in a bag should not keep a fire going. If the visitor has asked for
+   * background ambience, the opposite is true and the tab stops being the
+   * boundary. Either way, coming back always wakes the graph.
+   *
+   * The preference is read through a ref so flipping it does not tear down and
+   * rebuild the event listener mid-sprint.
+   */
+  const keepPlayingRef = useRef(keepPlaying);
+  keepPlayingRef.current = keepPlaying;
+
   useEffect(() => {
     if (typeof document === 'undefined') return undefined;
     const onVisibility = () => {
-      if (document.hidden) suspendAudio();
-      else wakeAudio();
+      if (document.hidden) {
+        if (!keepPlayingRef.current) suspendAudio();
+      } else {
+        wakeAudio();
+      }
     };
     document.addEventListener('visibilitychange', onVisibility);
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, []);
+
+  /*
+   * Meanwhile the OS should know what this is. With metadata and handlers set,
+   * the machine's own media widget shows "CoFlow ambience" with a working pause,
+   * which is the difference between a background sound and a mystery noise from
+   * a tab you cannot find.
+   */
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return undefined;
+    const session = navigator.mediaSession;
+    const audible = !muted && Object.values(volumes).some((value) => value > 0);
+
+    if (!audible) {
+      try {
+        session.playbackState = 'paused';
+      } catch {
+        /* older browsers are write only on some fields */
+      }
+      return undefined;
+    }
+
+    try {
+      if (typeof window.MediaMetadata === 'function') {
+        session.metadata = new window.MediaMetadata({
+          title: 'CoFlow ambience',
+          artist: 'Synthesised in your browser',
+          album: 'CoFlow',
+        });
+      }
+      session.playbackState = 'playing';
+      session.setActionHandler('pause', () => toggleMute());
+      session.setActionHandler('stop', () => toggleMute());
+      session.setActionHandler('play', () => {
+        if (muted) toggleMute();
+        else ensureGraph();
+      });
+    } catch {
+      /* media session is a courtesy, never a requirement */
+    }
+
+    return () => {
+      try {
+        ['play', 'pause', 'stop'].forEach((action) => session.setActionHandler(action, null));
+      } catch {
+        /* noop */
+      }
+    };
+  }, [muted, volumes, toggleMute, ensureGraph]);
 
   return {
     channels: AMBIENT_CHANNELS,

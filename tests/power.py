@@ -172,7 +172,7 @@ async def main():
             handle.write('{"app":"other","data":{"identity":{}}}')
         await page.set_input_files("input[type=file]", "/tmp/coflow-foreign.json")
         await page.wait_for_timeout(500)
-        refusal = await page.get_by_role("status").inner_text()
+        refusal = await page.get_by_role("dialog").get_by_role("status").inner_text()
         check("import refuses a file from another app", "did not come from CoFlow" in refusal, refusal)
 
         # import accepts its own, and lands the values
@@ -205,7 +205,7 @@ async def main():
         await page.wait_for_timeout(300)
         armed = await page.get_by_role("button", name="Delete everything, now").count()
         check("delete arms before it fires", armed == 1, armed)
-        await page.get_by_role("button", name="Keep it").click()
+        await page.get_by_role("button", name="Keep it", exact=True).click()
         await page.wait_for_timeout(300)
         still_there = await page.evaluate(
             "() => JSON.parse(localStorage.getItem('coflow.v1:room') ?? 'null')"
@@ -215,18 +215,82 @@ async def main():
         # ---- audio sleeps with the tab --------------------------------------
         await page.keyboard.press("Escape")
         await page.wait_for_timeout(300)
-        suspended = await page.evaluate(
-            """async () => {
-              const ctxs = [];
-              const Original = window.AudioContext;
-              window.AudioContext = class extends Original {
-                constructor(...args) { super(...args); ctxs.push(this); }
-              };
-              document.dispatchEvent(new Event('visibilitychange'));
-              return ctxs.length;
+        hide = """
+          Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+          document.dispatchEvent(new Event('visibilitychange'));
+        """
+        show = """
+          Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+          document.dispatchEvent(new Event('visibilitychange'));
+        """
+
+        # a real graph, so the answer means something
+        slider = page.get_by_role("slider", name="Brown noise")
+        await slider.focus()
+        await page.keyboard.press("ArrowUp")
+        await page.wait_for_timeout(700)
+        check(
+            "starting a channel opens the audio clock",
+            await page.evaluate("window.__coflowAudio ?? 'none'") == "running",
+            await page.evaluate("window.__coflowAudio ?? 'none'"),
+        )
+
+        # default: a hidden tab stops humming
+        await page.evaluate(hide)
+        await page.wait_for_timeout(500)
+        check(
+            "by default a hidden tab suspends the sound",
+            await page.evaluate("window.__coflowAudio ?? 'none'") == "suspended",
+            await page.evaluate("window.__coflowAudio ?? 'none'"),
+        )
+        await page.evaluate(show)
+        await page.wait_for_timeout(400)
+        check(
+            "and coming back wakes it",
+            await page.evaluate("window.__coflowAudio ?? 'none'") == "running",
+            await page.evaluate("window.__coflowAudio ?? 'none'"),
+        )
+
+        # with background ambience on, leaving the tab changes nothing
+        await page.evaluate(
+            """() => {
+              const prefs = JSON.parse(localStorage.getItem('coflow.v1:prefs') || '{}');
+              prefs.keepPlaying = true;
+              localStorage.setItem('coflow.v1:prefs', JSON.stringify(prefs));
             }"""
         )
-        check("a hidden tab is asked to suspend, not to keep humming", suspended == 0, suspended)
+        await page.reload(wait_until="load")
+        await page.wait_for_timeout(1400)
+        slider = page.get_by_role("slider", name="Brown noise")
+        await slider.focus()
+        await page.keyboard.press("ArrowUp")
+        await page.wait_for_timeout(700)
+        await page.evaluate(hide)
+        await page.wait_for_timeout(500)
+        check(
+            "background ambience keeps the clock running while hidden",
+            await page.evaluate("window.__coflowAudio ?? 'none'") == "running",
+            await page.evaluate("window.__coflowAudio ?? 'none'"),
+        )
+        await page.evaluate(show)
+        await page.wait_for_timeout(300)
+
+        # the switch that does it is in Settings, and it persists
+        await page.get_by_role("button", name="Open settings").click()
+        await page.wait_for_timeout(600)
+        keep_switch = page.get_by_role("switch", name="Background ambience")
+        check(
+            "Settings carries a Background ambience switch",
+            await keep_switch.count() == 1,
+            await keep_switch.count(),
+        )
+        check(
+            "it reads back the saved preference",
+            await keep_switch.first.is_checked(),
+            "",
+        )
+        await page.keyboard.press("Escape")
+        await page.wait_for_timeout(300)
 
         # ---- delivery --------------------------------------------------------
         _code, body = fetch("/", "identity")  # the document, uncompressed, easy to read

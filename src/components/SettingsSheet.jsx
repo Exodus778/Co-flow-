@@ -520,6 +520,18 @@ export default function SettingsSheet({
               onChange={() => mixer?.toggleMute?.()}
             />
           </Row>
+          <Row
+            label="Background ambience"
+            description="Keeps playing while CoFlow sits in another tab or window, until you mute it. Phones stop it when you leave the app, and closing the tab ends it."
+            htmlFor={`${idPrefix}-keep-playing`}
+          >
+            <Switch
+              id={`${idPrefix}-keep-playing`}
+              label="Background ambience"
+              checked={Boolean(prefs.keepPlaying)}
+              onChange={() => setPref('keepPlaying', !prefs.keepPlaying)}
+            />
+          </Row>
         </Section>
 
         {/* -------------------------------- Data ------------------------------- */}

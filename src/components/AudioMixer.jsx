@@ -13,7 +13,12 @@ import { AudioGlyph } from './icons/index.jsx';
 
 gsap.registerPlugin(useGSAP);
 
-export default function AudioMixer({ mixer, className = '' }) {
+export default function AudioMixer({
+  mixer,
+  keepPlaying = false,
+  onKeepPlaying,
+  className = '',
+}) {
   const { channels, volumes, muted, isReady, isSupported, activeCount, setVolume, toggleMute } =
     mixer;
 
@@ -99,6 +104,19 @@ export default function AudioMixer({ mixer, className = '' }) {
       </div>
 
       <div ref={bodyRef} id="audio-channels" className="overflow-hidden">
+        {!keepPlaying && onKeepPlaying ? (
+          <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.7rem] leading-relaxed text-muted">
+            <span>Stops when you leave this tab.</span>
+            <button
+              type="button"
+              onClick={onKeepPlaying}
+              className="font-semibold text-accent underline decoration-accent/40 underline-offset-4 transition-colors hover:decoration-accent"
+            >
+              Keep it playing in the background
+            </button>
+          </div>
+        ) : null}
+
         <div className="mt-5 flex flex-wrap gap-1.5" role="group" aria-label="Saved mixes">
           {(mixer.presets ?? []).map((preset) => (
             <button

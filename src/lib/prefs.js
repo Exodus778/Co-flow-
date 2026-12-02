@@ -31,6 +31,15 @@ export const DEFAULT_PREFS = Object.freeze({
   autoStartBreaks: false,
   /** Honour a "less motion" choice on top of the OS setting. */
   reduceMotion: false,
+  /**
+   * Keep ambience running while CoFlow sits in another tab or window.
+   *
+   * Off by default: sound from a page nobody is looking at reads as a bug, and
+   * a hidden tab that hums is not what most people expect when they switch away
+   * from a focus timer. When it is on, the tab stops being the boundary and the
+   * mute button becomes the only one.
+   */
+  keepPlaying: false,
 });
 
 const clampMinutes = (value, min, max, fallback) => {
@@ -59,12 +68,13 @@ export function validatePrefs(value) {
     breakRule: BREAK_RULES.includes(value.breakRule) ? value.breakRule : DEFAULT_PREFS.breakRule,
     autoStartBreaks: bool('autoStartBreaks'),
     reduceMotion: bool('reduceMotion'),
+    keepPlaying: bool('keepPlaying'),
   };
 }
 
 /** Locked-down defaults for one section, for "Reset" buttons. */
 export const PREF_SECTIONS = Object.freeze({
-  sound: ['chimeSession', 'chimeGoal', 'chimeInterface'],
+  sound: ['chimeSession', 'chimeGoal', 'chimeInterface', 'keepPlaying'],
   sprint: ['breakRule', 'autoStartBreaks'],
   appearance: ['reduceMotion'],
 });

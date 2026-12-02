@@ -1,17 +1,19 @@
 # Next steps for CoFlow
 
-Rewritten on build `20261201132723`, after items 2 to 12 landed. Everything here
-is ordered by what would embarrass you first, not by what is most fun to build.
-Each line says where it touches and roughly what it costs.
+Rewritten on build `20261202063711`, after items 2 to 12 landed and after the
+optional background ambience switch. Everything here is ordered by what would
+embarrass you first, not by what is most fun to build. Each line says where it
+touches and roughly what it costs.
 
 **Done since the first draft:** password reset (sign in, Forgot password, link,
 choose a new password); the production origin documented in the README and
 `.env.example`; what an account buys stated in a table on the door and in the
 README; a CI workflow at `.github/workflows/verify.yml`; audio that sleeps with
-the tab; an offline shell; export, import and delete; the keyboard layer; saved
-mixes; the week strip; safe-area and scroll-margin for phones; and a load pass
-that took first paint from 536 ms to 372 ms on a throttled phone profile. The
-suites went from 113 checks to 147, in seven suites.
+the tab by default; an offline shell; export, import and delete; the keyboard layer; saved
+mixes; the week strip; safe-area and scroll-margin for phones; a load pass that
+took first paint from 536 ms to 372 ms on a throttled phone profile; and
+background ambience as an opt-in switch, with the crackle scheduler rebuilt to
+survive a hidden tab. The suites went from 113 checks to 161, in seven suites.
 
 No em dashes. House rule.
 
@@ -48,7 +50,15 @@ happened is a thumb on glass: reach to the mixer, the bottom bar against a home
 indicator, a sprint started one handed. Effort: an hour with a device and a list
 of what felt wrong.
 
-**4. A smaller animation layer, or none.**
+**4. Background ambience on real hardware.**
+The switch works in Chromium: hidden, the clock keeps running and the crackle
+still lands irregularly because it is queued ahead. What no test here can prove is
+the rest of the world: Chrome on Android with the screen off, Safari refusing as
+documented, a Bluetooth headset taking the audio route in the middle of a block,
+and the battery cost of an hour of brown noise on a laptop. Effort: an afternoon
+with two devices and a stopwatch.
+
+**5. A smaller animation layer, or none.**
 The bundle is now 101 kB of brotli and 720 ms of the 928 ms to DOM ready on a
 throttled phone. GSAP is the largest single dependency and it is doing entrances,
 a streak pop and a sheet slide. CSS transitions and `prefers-reduced-motion` do
