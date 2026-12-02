@@ -1,22 +1,18 @@
 /**
- * recovery.js, catching a password reset link before anyone else can.
+ * Catching a password reset link before anything else can.
  *
- * There are two shapes a recovery link can arrive in, and only one of them says
- * it is a recovery link:
+ * A recovery link arrives in one of two shapes and only one of them says what it
+ * is. The implicit shape carries #access_token=...&type=recovery, so the type is
+ * in the URL and there is nothing to guess. The PKCE shape arrives as a bare
+ * ?code=, and that code is indistinguishable from a magic-link code, because the
+ * type does not survive the redirect. The only evidence left is that this browser
+ * asked for a reset a moment ago, so the intent is written when the mail is
+ * requested, read when a code lands, and expires after two hours.
  *
- *   1. Implicit:  #access_token=...&refresh_token=...&type=recovery
- *      The type is in the URL. Easy.
- *   2. PKCE:      ?code=<uuid>
- *      The type does not survive Supabase's redirect. A code looks exactly like
- *      the one a magic link hands back, so the only thing that distinguishes a
- *      reset from a sign-in is that this browser asked for a reset a moment ago.
- *      Hence the intent marker: written when the reset mail is requested, read
- *      when a code lands, and expired after two hours.
- *
- * The capture happens at module load, before React mounts and before the lazy
- * Supabase client is created, and it cleans the URL immediately. That ordering
- * is the whole point: the token is taken into memory, nothing is left in the
- * address bar or the history to replay, and the client cannot race us to it.
+ * The capture runs at module load, before React mounts and before the lazy client
+ * exists, and it cleans the URL immediately. That ordering is the point: the
+ * token goes into memory, nothing is left in the address bar or the history, and
+ * the client cannot race us to it.
  */
 
 const INTENT_KEY = 'coflow.v1:resetIntent';
@@ -75,8 +71,8 @@ function paramsOf(fragment) {
 }
 
 /**
- * Read the URL, keep anything that is a recovery arrival, and clean it up.
- * Safe to call more than once: the second call finds nothing to take.
+ * Read the URL, keep anything that is a recovery arrival, and clean up after it.
+ * Safe to call twice: the second call finds nothing to take.
  * @returns {{kind: 'code'|'implicit'|'error', code?: string, accessToken?: string,
  *   refreshToken?: string, message?: string} | null}
  */
@@ -113,8 +109,8 @@ export function captureRecoveryArrival() {
     return null; // a magic link, a confirmation, or somebody else's problem
   }
 
-  /* Clean up what we took, and only what we took: an invite code or a debug
-     flag in the same URL has to survive. */
+  /* Clean up only what was taken. An invite code or a debug flag in the same URL
+     has to survive. */
   const taken = ['code', 'type', 'access_token', 'refresh_token', 'expires_in', 'expires_at',
     'token_type', 'provider_token', 'error', 'error_code', 'error_description', 'state'];
   taken.forEach((key) => {
@@ -133,8 +129,8 @@ export function captureRecoveryArrival() {
     /* a history that refuses is not worth failing over */
   }
 
-  /* A small, honest debugging surface: `?debug=1` already does this for the
-     room, and "why did my link not open the reset screen" deserves the same. */
+  /* A small debugging surface: ?debug=1 already reports on the room, and "why did
+     my link not open the reset screen" deserves the same answer. */
   try {
     window.__coflowRecovery = arrival.kind;
   } catch {

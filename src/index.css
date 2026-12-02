@@ -278,14 +278,12 @@
   }
 }
 
-/* ---------------------------------------------------------------------------
-   Less motion (Settings → Appearance).
+/* Less motion, from Settings > Appearance.
 
-   The OS-level `prefers-reduced-motion` query is handled inside each animated
-   component so behaviour can differ (a tween is skipped, not truncated). This
-   is the explicit in-app preference: a single switch that stops the app moving
-   at all, including CSS transitions that no React component owns.
-   --------------------------------------------------------------------------- */
+   The OS-level prefers-reduced-motion query is handled inside each animated
+   component, so behaviour can differ there: a tween is skipped, not truncated.
+   This is the app's own switch, and it stops everything moving, including the
+   CSS transitions that no React component owns. */
 html[data-reduce-motion='true'] *,
 html[data-reduce-motion='true'] *::before,
 html[data-reduce-motion='true'] *::after {

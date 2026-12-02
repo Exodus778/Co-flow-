@@ -1,8 +1,7 @@
 /**
- * themes.js, the curated palette registry.
- *
- * Colours live in CSS (see index.css); this file only carries the metadata the
- * UI needs: labels, swatches for the switcher and the browser chrome colour.
+ * The palette registry. The colours themselves live in index.css; this file
+ * carries the metadata the UI needs: labels, swatches and the browser chrome
+ * colour.
  */
 
 export const THEMES = [

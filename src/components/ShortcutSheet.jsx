@@ -1,8 +1,6 @@
 /**
- * ShortcutSheet, the keyboard vocabulary in one place, on `?`.
- *
- * The app has always had Space and `,`. Once there were more than two, they
- * needed somewhere to be read, or only the person who wrote them would know.
+ * The keyboard vocabulary in one place, on ?. The app had Space and comma for a
+ * while; once there were more, they needed somewhere to be read.
  */
 
 import BottomSheet from './BottomSheet.jsx';

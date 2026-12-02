@@ -1,16 +1,15 @@
 /**
- * useRealtimeRoom, shared presence, live sprints and room-synced clocks.
+ * Shared presence, live sprints and synced clocks.
  *
- * Everything here is defensive about the wire: remote payloads are treated as
- * hostile input and passed through the same sanitisers as local ones, lists are
- * capped, and malformed metadata is replaced with safe defaults.
+ * Everything here treats the wire as hostile: remote payloads go through the same
+ * sanitisers as local ones, lists are capped, and malformed metadata is replaced
+ * with safe defaults.
  *
  * The topic is injected rather than derived, because an invited room lives on a
- * private topic (room id + secret) known only to people the host admitted.
+ * private topic only the host's admitted guests know.
  *
- * Degrades without drama: no client → `status: 'local'` and the caller keeps
- * using its simulated room; network failure → `'error'` and everything else
- * keeps working.
+ * Degradation is quiet: no client means status 'local' and the room runs alone;
+ * a network failure means 'error' and everything else keeps working.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -103,7 +102,7 @@ export function useRealtimeRoom({ client = null, roomId, topic, identity }) {
   statusRef.current = status;
   identityRef.current = identity;
 
-  /* --------------------------- channel lifecycle --------------------------- */
+  /* Channel lifecycle */
   useEffect(() => {
     if (!client) {
       setStatus(isRealtimeConfigured ? CONNECTION.connecting : CONNECTION.local);
@@ -166,7 +165,7 @@ export function useRealtimeRoom({ client = null, roomId, topic, identity }) {
     // `channelTopic` changes when an invite is created, rotated or closed.
   }, [client, channelTopic, sessionId]);
 
-  /* ---------------------- re-track when identity changes ------------------- */
+  /* Re-track when identity changes */
   useEffect(() => {
     identityRef.current = identity;
 
@@ -198,7 +197,7 @@ export function useRealtimeRoom({ client = null, roomId, topic, identity }) {
       });
   }, []);
 
-  /* ------------------------------- derived -------------------------------- */
+  /* Derived */
   const peers = useMemo(() => {
     const list = [...rawPeers];
     if (!list.some((peer) => peer.isSelf)) {

@@ -1,9 +1,9 @@
-"""power.py, the things a returning user reaches for.
+"""The things a returning visitor reaches for.
 
-Covers the keyboard layer (rooms, theme, goal field, the cheat sheet), the saved
-ambience mixes, the seven day strip, moving data out and back in, deleting it,
-pausing audio with the tab, and the two delivery upgrades that only exist in a
-build: an inlined stylesheet and a brotli-first server.
+The keyboard layer (rooms, theme, the goal field, the cheat sheet), saved ambience
+mixes, the seven day strip, moving data out and back in, deleting it, what the tab
+does to the audio, and the two delivery details that only exist in a build: an
+inlined stylesheet and a brotli-first server.
 """
 
 import asyncio

@@ -1,9 +1,7 @@
 /**
- * IdentityChip, your display name, editable inline.
- *
- * The name is cosmetic (no accounts), so it lives in localStorage and is
- * re-broadcast through presence whenever it changes. Input is sanitised and
- * capped at 18 characters before it is ever stored or sent.
+ * Your display name, editable in place. The name is cosmetic, so it lives in
+ * localStorage and is re-broadcast through presence when it changes. Input is
+ * sanitised and capped at 18 characters before it is stored or sent.
  */
 
 import { useState } from 'react';

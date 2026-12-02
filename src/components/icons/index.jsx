@@ -1,13 +1,13 @@
 /**
- * icons/index.jsx, CoFlow's custom glyph layer.
+ * CoFlow's own glyphs.
  *
- * Everything here is drawn on the same grid as Lucide (24 × 24, 1.75 stroke,
- * round caps, `currentColor`) so the two sets are interchangeable on a row.
- * Lucide stays for utility actions; these carry meaning the generic set can't:
- * which room you're in, which channel is playing, what someone is doing.
+ * Everything is drawn on the same grid as Lucide (24x24, 1.75 stroke, round caps,
+ * currentColor) so the two sets sit together on a row. Lucide keeps the utility
+ * actions; these carry meaning the generic set cannot: which room you are in,
+ * which channel is playing, what someone is doing.
  *
- * All glyphs are decorative, the accessible name always comes from adjacent
- * text, so every `<svg>` is aria-hidden.
+ * Every glyph is decorative. The accessible name comes from adjacent text, so each
+ * svg is aria-hidden.
  */
 
 const Svg = ({ children, className = 'h-4 w-4', viewBox = '0 0 24 24', ...rest }) => (
@@ -27,11 +27,11 @@ const Svg = ({ children, className = 'h-4 w-4', viewBox = '0 0 24 24', ...rest }
   </svg>
 );
 
-/* ---------------------------------- brand --------------------------------- */
+/* Brand */
 
 /**
- * Two flow lines crossing, with the amber node marking the moment they meet.
- * The node uses the accent2 token so it survives every theme.
+ * Two flow lines crossing, with an amber node where they meet. The node uses the
+ * accent2 token so it survives every theme.
  */
 export function BrandMark({ className = 'h-5 w-5' }) {
   return (
@@ -43,7 +43,7 @@ export function BrandMark({ className = 'h-5 w-5' }) {
   );
 }
 
-/* ---------------------------------- rooms --------------------------------- */
+/* Rooms */
 
 const ROOM_ART = {
   'late-night-code': (
@@ -89,7 +89,10 @@ export function RoomGlyph({ roomId, className = 'h-4 w-4' }) {
   return <Svg className={className}>{art}</Svg>;
 }
 
-/* ---------------------------------- audio --------------------------------- */
+/**
+ * A target with one open arc, used wherever the app says "current focus", so the
+ * label has a shape rather than an emotion.
+ */
 
 const AUDIO_ART = {
   brown: (
@@ -147,11 +150,11 @@ export function AudioGlyph({ channelId, className = 'h-4 w-4' }) {
   return <Svg className={className}>{art}</Svg>;
 }
 
-/* -------------------------------- focus ---------------------------------- */
+/* Focus */
 
 /**
- * FocusGlyph, a target with one open arc. Used wherever the app says "current
- * focus", so the label has a shape rather than an emotion.
+ * A flame with an inner curl. Reads as "days in a row" at 14 px, which the
+ * generic flame does not.
  */
 export function FocusGlyph({ className = 'h-4 w-4' }) {
   return (
@@ -176,7 +179,7 @@ export function StreakGlyph({ className = 'h-4 w-4' }) {
   );
 }
 
-/* ---------------------------------- state --------------------------------- */
+/* State */
 
 const STATE_ART = {
   focusing: (
@@ -220,7 +223,7 @@ export function StateGlyph({ state, className = 'h-4 w-4' }) {
   return <Svg className={className}>{art}</Svg>;
 }
 
-/* --------------------------------- session -------------------------------- */
+/* Session */
 
 export function ClockGlyph({ className = 'h-4 w-4' }) {
   return (

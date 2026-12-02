@@ -1,9 +1,7 @@
 /**
- * ErrorBoundary, keeps a runtime crash from turning the app into a blank page.
- *
- * Renders a themed recovery card with the error message, plus a reload action.
- * (The pre-mount equivalent lives in index.html for the case where the bundle
- * never executes at all.)
+ * Keeps a runtime crash from turning the app into a blank page: a themed recovery
+ * card with the message and a reload. The pre-mount equivalent lives in index.html,
+ * for when the bundle never runs at all.
  */
 
 import { Component } from 'react';

@@ -1,17 +1,13 @@
 /**
- * usePomodoro, drift-free sprint engine with selectable durations.
+ * Sprint engine. One absolute endsAt timestamp is the source of truth, and every
+ * tick and visibility change recomputes remaining from the clock, so a throttled
+ * background tab or a sleeping laptop cannot drift the way a setInterval
+ * decrement would.
  *
- * The single source of truth is an absolute `endsAt` timestamp. Every tick (and
- * every tab-visibility change) recomputes `remaining = endsAt - Date.now()`, so
- * throttled background tabs, sleeping laptops and dropped frames can never
- * desynchronise the countdown the way a naive `setInterval` decrement would.
- *
- * Durations are data, not constants: every mode carries its own length, the
- * user can change it (5 to 180 min), and a sprint adopted from another person
- * carries its own length too, a 90-minute block travels intact.
- *
- * The running sprint is persisted, so reloading the tab resumes the same clock
- * instead of silently losing a 50-minute block.
+ * Lengths are data rather than constants: every mode carries its own, the visitor
+ * can change it between 5 and 180 minutes, and a sprint adopted from someone else
+ * keeps its length. The running sprint is persisted so a reload resumes the same
+ * clock instead of quietly losing a 50-minute block.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -115,8 +111,8 @@ export function usePomodoro({ onComplete, prefs } = {}) {
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
 
-  /* Preferences are read inside stable callbacks, so they live in a ref rather
-     than the dependency arrays (which would rebuild the ticker on every toggle). */
+  /* Preferences are read inside stable callbacks, so keep them in a ref. Putting
+     them in the dependency arrays would rebuild the ticker on every toggle. */
   const prefsRef = useRef(prefs);
   prefsRef.current = prefs;
 
@@ -150,7 +146,7 @@ export function usePomodoro({ onComplete, prefs } = {}) {
     return Math.max(0, endsAtRef.current - Date.now());
   }, []);
 
-  /* ------------------------------ transitions ------------------------------ */
+  /* Transitions */
 
   const finish = useCallback(() => {
     clearTicker();
@@ -167,9 +163,9 @@ export function usePomodoro({ onComplete, prefs } = {}) {
     });
 
     /*
-     * Optionally roll straight into the break. Deferred by a beat so the
-     * completion toast and the finished ring are seen first, and guarded on
-     * the status, so pressing start or switching mode in that beat wins.
+     * Optionally roll into the break. Deferred by a beat so the completion chime
+     * and the finished ring are seen first, and guarded on status, so pressing
+     * start or switching mode in that beat wins.
      */
     const isFocusBlock = finished.id === 'focus' || finished.id === 'deep';
     if (prefsRef.current?.autoStartBreaks && isFocusBlock) {
@@ -240,9 +236,9 @@ export function usePomodoro({ onComplete, prefs } = {}) {
   );
 
   /**
-   * Choose a length for one mode (defaults to the active one).
-   * A custom focus block scales the break to a fifth of it, so a 90-minute
-   * sprint is never followed by a five-minute "reset".
+   * Set the length of one mode, the active one by default. A custom focus block
+   * scales the break to a fifth of it, so a 90-minute sprint is not followed by a
+   * five-minute reset.
    */
   const setMinutes = useCallback(
     (minutes, targetModeId) => {
@@ -271,9 +267,9 @@ export function usePomodoro({ onComplete, prefs } = {}) {
   );
 
   /**
-   * Join someone else's sprint: adopt their mode, their length and their
-   * absolute end time, so both clocks hit zero together. Ignores anything not
-   * plausibly a real sprint (already over, or further out than the length).
+   * Join someone else's sprint: adopt the mode, the length and the absolute end
+   * time, so both clocks hit zero together. Anything that is not plausibly a live
+   * sprint is ignored.
    */
   const adoptSprint = useCallback(
     (nextModeId, nextEndsAt, nextMinutes) => {
@@ -305,9 +301,8 @@ export function usePomodoro({ onComplete, prefs } = {}) {
   );
 
   /**
-   * Schedule a sprint that starts at a shared timestamp (invite links carry one).
-   * Returns false when the start is implausible, more than a minute in the past
-   * or absurdly far in the future.
+   * Start a sprint at a shared timestamp, which invite links carry. Returns false
+   * when the start is implausible: more than a minute past, or absurdly far ahead.
    */
   const scheduleSprint = useCallback(
     (nextModeId, startsAt, nextMinutes) => {
@@ -333,7 +328,7 @@ export function usePomodoro({ onComplete, prefs } = {}) {
     commitStatus(STATUS.complete);
   }, [clearTicker, commitRemaining, commitStatus]);
 
-  /* --------------------------------- resume -------------------------------- */
+  /* Resume */
 
   useEffect(() => {
     const persisted = initial.session;
@@ -355,7 +350,7 @@ export function usePomodoro({ onComplete, prefs } = {}) {
     commitStatus(STATUS.complete);
   }, [initial.session, commitRemaining, commitStatus]);
 
-  /* ------------------------------- persistence ----------------------------- */
+  /* Persistence */
 
   useEffect(() => {
     const session =
@@ -367,7 +362,7 @@ export function usePomodoro({ onComplete, prefs } = {}) {
     writeStorage(STORAGE_KEYS.timer, { durations, session });
   }, [durations, modeId, status, remainingMs]);
 
-  /* --------------------------------- ticker -------------------------------- */
+  /* Ticker */
 
   useEffect(() => {
     if (status !== STATUS.running) {

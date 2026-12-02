@@ -1,13 +1,12 @@
 /**
- * useAuth, optional accounts on top of the same lazy Supabase client.
+ * Optional accounts on top of the same lazy Supabase client.
  *
- * CoFlow works without an account: rooms, invites, guests and every local
- * preference are untouched by this hook. What an account buys is *identity* , 
- * the display name and colour you already chose follow you to another browser.
+ * CoFlow works without one: rooms, invites, guests and every local preference
+ * behave the same. What an account buys is identity, so the name and colour you
+ * chose follow you to another browser.
  *
- * There is no database and no row per user. The only server-side state is the
- * Supabase auth record itself (email + a hashed password + the name you gave
- * us, held in user metadata).
+ * There is no table and no row per user. The only server-side state is the auth
+ * record itself: email, a hashed password, and the name held in user metadata.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -64,9 +63,9 @@ function friendlyError(error) {
 }
 
 /**
- * A deliberately small strength signal: length carries most of the weight,
- * character variety adds a little. No dictionary, no third-party script, it is
- * a hint, not a gate (the gate is MIN_PASSWORD_LENGTH).
+ * A small strength hint. Length carries most of the weight, character variety a
+ * little. No dictionary and no third-party script, because this is guidance
+ * rather than a gate; the gate is MIN_PASSWORD_LENGTH.
  */
 export function passwordStrength(password) {
   const value = String(password ?? '');
@@ -168,8 +167,8 @@ export function useAuth({ client } = {}) {
 
   /*
    * Where Supabase may send someone back to. The page it was asked from by
-   * default, which is right on any host the project allows, and overridable for
-   * a deploy whose public origin differs from the one serving the bundle.
+   * default, which is right on any host the project allows, and overridable for a
+   * deploy whose public origin differs from the one serving the bundle.
    */
   const redirectTo = useMemo(() => {
     const configured = String(import.meta.env?.VITE_AUTH_REDIRECT_URL ?? '').trim();
@@ -183,9 +182,8 @@ export function useAuth({ client } = {}) {
 
   /*
    * The reset link itself. main.jsx captured it before React mounted (see
-   * src/lib/recovery.js), so this only has to finish the job: say yes to the
-   * screen straight away, then trade the token for a session, which is what
-   * updateUser() needs.
+   * lib/recovery.js), so this only finishes the job: show the screen straight
+   * away, then trade the token for a session, which updateUser() needs.
    */
   const arrival = useMemo(() => readRecoveryArrival(), []);
 
@@ -324,10 +322,10 @@ export function useAuth({ client } = {}) {
   );
 
   /*
-   * Password recovery, in two halves. The first asks Supabase for a link (which
-   * needs a real sender, see the README). The second is what happens when that
-   * link comes back: the client has already turned the token into a session, so
-   * setting the new password is an update on the signed-in user.
+   * Password recovery in two halves. The first asks Supabase for a link, which
+   * needs a real sender. The second is the link coming back: the client has
+   * already turned the token into a session, so the new password is an update on
+   * a signed-in user.
    */
   const requestPasswordReset = useCallback(
     async ({ email }) => {

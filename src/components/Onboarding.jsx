@@ -1,9 +1,7 @@
 /**
- * Onboarding, three steps, shown once.
- *
- * Name → room → length, defaulted so "Continue" always works, skippable at any
- * point, and re-openable later from the identity chip. The point is that nobody
- * lands on a busy dashboard wondering what to click.
+ * Three steps, shown once: name, room, length. Defaulted so Continue always works,
+ * skippable at any point, and re-openable later from the identity chip. Nobody
+ * should land on a busy screen wondering what to click.
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';

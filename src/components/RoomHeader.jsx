@@ -1,8 +1,7 @@
 /**
- * RoomHeader, room identity, connection state, presence and the way in.
- *
- * The room gets a duotone cover and its own emblem, so switching rooms feels
- * like walking into a different place rather than renaming a tab.
+ * The room card: cover, name, connection state, who is here, and the invite.
+ * Each room gets its own tone and glyph so switching reads as a different place
+ * rather than a renamed tab.
  */
 
 import { useRef } from 'react';
@@ -33,9 +32,8 @@ const COVER_TONE = {
 export default function RoomHeader({ room, presence }) {
   const {
     peers,
-    pulse,
     focusedCount,
-    isSimulated,
+    alone,
     isLive,
     status,
     lastEvent,
@@ -67,11 +65,15 @@ export default function RoomHeader({ room, presence }) {
     { scope: dotRef },
   );
 
+  // Say what the connection actually is. No invented company behind it.
   const statusLabel = (() => {
-    if (isLive) return isPrivate ? 'Invite-only room' : isSimulated ? 'Live channel · demo peers' : 'Live room';
+    if (isLive) {
+      if (isPrivate) return 'Invite-only room';
+      return alone ? 'Waiting for company' : 'Live room';
+    }
     if (status === 'connecting') return 'Connecting…';
-    if (status === 'error') return 'Offline · demo peers';
-    return 'Demo room';
+    if (status === 'error') return 'Offline';
+    return 'Solo room';
   })();
 
   return (
@@ -79,7 +81,7 @@ export default function RoomHeader({ room, presence }) {
       className="card overflow-hidden theme-tween"
       aria-label={`${room.name} room`}
     >
-      {/* ------------------------------- cover ------------------------------- */}
+      {/* Cover */}
       <div className={`relative h-[92px] bg-gradient-to-br ${COVER_TONE[room.id] ?? COVER_TONE['late-night-code']}`}>
         <div
           aria-hidden="true"
@@ -117,7 +119,7 @@ export default function RoomHeader({ room, presence }) {
         </span>
       </div>
 
-      {/* -------------------------------- body ------------------------------- */}
+      {/* Body */}
       <div className="px-5 pb-6 pt-8 sm:px-7 sm:pb-7">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
@@ -170,7 +172,7 @@ export default function RoomHeader({ room, presence }) {
         </p>
 
         <div className="mt-4">
-          <RoomPresence peers={peers} pulse={isSimulated ? pulse : null} onInvite={onOpenSession} />
+          <RoomPresence peers={peers} onInvite={onOpenSession} />
         </div>
 
         {/* Shared momentum: the last remote check-off, or an honest hint. */}
@@ -181,9 +183,11 @@ export default function RoomHeader({ room, presence }) {
               <span className="font-medium text-ink">{lastEvent.name}</span> just checked off a goal
             </span>
           </p>
-        ) : isLive && isSimulated ? (
+        ) : alone ? (
           <p className="mt-2 text-[0.68rem] text-muted">
-            Channel connected. These are demo peers until someone opens your invite link.
+            {isLive
+              ? 'The room is open and empty. Send an invite and this fills up with real people.'
+              : 'Working alone for now. An invite link is what puts someone next to you.'}
           </p>
         ) : null}
       </div>

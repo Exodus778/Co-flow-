@@ -1,14 +1,10 @@
 /**
- * useAmbientAudio, six procedurally synthesised ambience channels.
-
- * The graph sleeps with the tab. Suspending rather than tearing down keeps the
- * mix exactly where it was, so a minute in another window costs no battery and
- * no restart.
+ * Six procedural ambience channels, mixed locally.
  *
- * Audio is *lazily* created: nothing is instantiated until the user touches a
- * slider or the master toggle, which satisfies every browser autoplay policy.
- * The graph is built once and then only re-targeted, so dragging a slider never
- * re-creates nodes (and never clicks).
+ * The graph is built on the first gesture and only re-targeted afterwards, so
+ * dragging a slider never rebuilds nodes and never clicks. Nothing is created
+ * before that gesture, which is what every autoplay policy asks for. By default
+ * the mix sleeps when the tab hides; one preference changes that.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -74,10 +70,9 @@ export const DEFAULT_VOLUMES = Object.freeze({
 const CHANNEL_IDS = AMBIENT_CHANNELS.map((channel) => channel.id);
 
 /**
- * Saved mixes. Six sliders is the right control surface and the wrong thing to
- * dial every time you sit down, so the three arrangements most people converge
- * on are one press away. Nothing is locked: a preset writes volumes, and the
- * sliders stay exactly where you leave them.
+ * Saved mixes. Six sliders are the right surface and the wrong thing to dial every
+ * time you sit down, so the three arrangements people converge on are one press
+ * away. A preset only writes volumes; the sliders stay where you leave them.
  */
 export const AMBIENT_PRESETS = Object.freeze([
   {
@@ -260,15 +255,11 @@ export function useAmbientAudio({ keepPlaying = false } = {}) {
   const activeCount = CHANNEL_IDS.filter((id) => (volumes[id] ?? 0) > 0).length;
 
   /*
-   * What a hidden tab does with the sound.
-   *
-   * By default it stops: a page nobody is looking at should not hum, and a
-   * laptop in a bag should not keep a fire going. If the visitor has asked for
-   * background ambience, the opposite is true and the tab stops being the
-   * boundary. Either way, coming back always wakes the graph.
-   *
-   * The preference is read through a ref so flipping it does not tear down and
-   * rebuild the event listener mid-sprint.
+   * What a hidden tab does with the sound. By default it stops, because a page
+   * nobody is looking at should not hum and a laptop in a bag should not keep a
+   * fire going. With background ambience on, the tab stops being the boundary.
+   * Coming back always wakes the graph. The preference is read through a ref so
+   * flipping it does not rebuild the listener mid sprint.
    */
   const keepPlayingRef = useRef(keepPlaying);
   keepPlayingRef.current = keepPlaying;
@@ -287,10 +278,9 @@ export function useAmbientAudio({ keepPlaying = false } = {}) {
   }, []);
 
   /*
-   * Meanwhile the OS should know what this is. With metadata and handlers set,
-   * the machine's own media widget shows "CoFlow ambience" with a working pause,
-   * which is the difference between a background sound and a mystery noise from
-   * a tab you cannot find.
+   * Tell the OS what this is. With metadata and handlers set, the machine's own
+   * media widget names the sound and can pause it, which is the difference
+   * between background ambience and a mystery noise from a tab you cannot find.
    */
   useEffect(() => {
     if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return undefined;

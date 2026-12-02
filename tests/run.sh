@@ -2,7 +2,7 @@
 # Runs every CoFlow browser suite against the built app.
 #   ./tests/run.sh            all suites
 #   ./tests/run.sh security   one suite
-# Needs: the preview server on $COFLOW_URL (start it with ./serve.sh).
+# Needs: the preview server on $COFLOW_URL (start it with ./scripts/serve.sh).
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -10,7 +10,7 @@ export LD_LIBRARY_PATH=$(find /tmp/debs/root -type d -name x86_64-linux-gnu 2>/d
 export COFLOW_URL="${COFLOW_URL:-http://127.0.0.1:5173/}"
 
 if ! curl -sf -o /dev/null "$COFLOW_URL"; then
-  echo "no app at $COFLOW_URL, start it with ./serve.sh first" >&2
+  echo "no app at $COFLOW_URL, start it with ./scripts/serve.sh first" >&2
   exit 2
 fi
 

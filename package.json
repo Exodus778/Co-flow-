@@ -8,9 +8,10 @@
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
     "lint": "eslint src",
-    "publish": "STAMP=$(date +%Y%m%d%H%M%S) && COFLOW_BUILD_ID=$STAMP vite build && node scripts_precompress.mjs dist && rm -rf static-site && cp -r dist static-site && echo \"published build $STAMP\"",
-    "publish:file": "STAMP=$(date +%Y%m%d%H%M%S) && COFLOW_BUILD_ID=$STAMP ./make-preview.sh && echo \"wrote preview.html (build $STAMP), a single self-contained file, not checked in\"",
-    "verify": "./tests/run.sh"
+    "publish": "STAMP=$(date +%Y%m%d%H%M%S) && COFLOW_BUILD_ID=$STAMP vite build && node scripts/precompress.mjs dist && rm -rf static-site && cp -r dist static-site && echo \"published build $STAMP\"",
+    "publish:file": "STAMP=$(date +%Y%m%d%H%M%S) && COFLOW_BUILD_ID=$STAMP ./scripts/make-preview.sh && echo \"wrote preview.html (build $STAMP), a single self-contained file, not checked in\"",
+    "verify": "./tests/run.sh",
+    "serve": "PORT=${PORT:-5173} ./scripts/serve.sh"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",

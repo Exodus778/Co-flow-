@@ -1,23 +1,18 @@
 /**
- * useRoomDoor, invite-only rooms without a database.
+ * Invite-only rooms without a database.
  *
- * Two halves of one knock-knock protocol:
+ * A knock-knock over two ephemeral channels. The guest broadcasts a knock on the
+ * host's door with a signed invite code; the host verifies the signature, nonce
+ * and expiry, decides, and answers on the guest's mailbox with the room secret.
+ * Both sides are transient topics, so nothing needs storing.
  *
- *   host  ── listens on `coflow:door:<hostId>` ──▶ receives { guestId, name, code }
- *         ── verifies signature + nonce + expiry ──▶ shows an accept prompt
- *         ── sends `admit` on `coflow:knock:<guestId>` ──▶ hands over the topic secret
+ * The room topic is coflow:room:<roomId>:<secret>, and holding the secret is
+ * membership. That is what makes revocation possible with no server: mint a new
+ * secret and everyone not re-admitted is outside a channel that no longer exists.
  *
- *   guest ── listens on `coflow:knock:<guestId>` ──▶ waits for admit/deny
- *         ── broadcasts `knock` on the host's door ──▶ asks to come in
- *
- * The room topic is `coflow:room:<roomId>:<secret>`. Holding the secret *is*
- * membership, which is what makes revocation possible without a server: the host
- * mints a new secret, re-admits the people already inside, and everyone else is
- * silently outside a channel that no longer exists.
- *
- * Boundaries, stated plainly: expiry, integrity and rotation are enforced here.
- * Single-use links are not (that needs a database), and neither is kicking
- * someone who already received a secret, rotation is the answer to both.
+ * The honest limits: expiry, integrity and rotation are enforced here. Single-use
+ * links are not, and neither is ejecting someone who already holds a secret.
+ * Rotation is the answer to both.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -32,7 +27,7 @@ const KNOCK_TTL_MS = 90_000;
 const GUEST_TIMEOUT_MS = 75_000;
 const SUBSCRIBE_TIMEOUT_MS = 4000;
 
-/* ============================== HOST SIDE ================================= */
+/* HOST SIDE */
 
 /**
  * @param {{
@@ -79,8 +74,8 @@ export function useInviteHost({ client, roomId, roomName, hostName }) {
   }, []);
 
   /**
-   * Broadcast needs a channel that is *joined*, so every admitted guest gets a
-   * light mailbox channel of their own that the host can speak on.
+   * Broadcast only reaches joined channels, so each admitted guest gets a small
+   * mailbox channel of their own that the host can speak on.
    */
   const mailboxFor = useCallback(async (guestId) => {
     const existing = mailboxesRef.current.get(guestId);
@@ -130,7 +125,7 @@ export function useInviteHost({ client, roomId, roomName, hostName }) {
     [hostName, mailboxFor, roomId],
   );
 
-  /* ------------------------------ door channel ----------------------------- */
+  /* Door channel */
   useEffect(() => {
     if (!client) return undefined;
 
@@ -218,7 +213,7 @@ export function useInviteHost({ client, roomId, roomName, hostName }) {
     };
   }, [client, clearKnock, sendAdmission]);
 
-  /* -------------------------------- actions -------------------------------- */
+  /* Actions */
 
   const create = useCallback(
     async ({ minutes = 25, startsAt = 0, ttlMs = 60 * 60 * 1000 } = {}) => {
@@ -259,7 +254,9 @@ export function useInviteHost({ client, roomId, roomName, hostName }) {
     [hostName, roomId, roomName],
   );
 
-  /** New nonce + new topic secret; re-admit whoever is already inside. */
+  /**
+   * New nonce and a new topic secret, then re-admit whoever is already inside.
+   */
   const rotate = useCallback(async () => {
     const current = inviteRef.current;
     if (!current) return create({});
@@ -332,8 +329,8 @@ export function useInviteHost({ client, roomId, roomName, hostName }) {
   );
 
   /**
-   * Leave invite mode: tell everyone inside the door is shut, then go back to
-   * the public room topic. Guests land in the public room with you.
+   * Leave invite mode: tell everyone inside the door is shut, then rejoin the
+   * public topic. Guests land in the public room with you.
    */
   const close = useCallback(async () => {
     const guestIds = [...admittedRef.current.keys()];
@@ -368,7 +365,7 @@ export function useInviteHost({ client, roomId, roomName, hostName }) {
   };
 }
 
-/* ============================== GUEST SIDE ================================ */
+/* GUEST SIDE */
 
 /**
  * @param {{
@@ -379,8 +376,8 @@ export function useInviteHost({ client, roomId, roomName, hostName }) {
  * }} params
  */
 export function useInviteGuest({ client, code, guestId, guestName, enabled = false }) {
-  /* The mailbox has to outlive the invite code: rotation and "door closed"
-     are delivered to a guest who is already inside the room. */
+  /* The mailbox has to outlive the invite code, because rotation and "door
+     closed" are delivered to a guest who is already inside. */
   const active = Boolean(code) || enabled;
   const [state, setState] = useState('idle'); // idle | knocking | admitted | denied | timeout | error
   const [admission, setAdmission] = useState(null);
@@ -391,7 +388,7 @@ export function useInviteGuest({ client, code, guestId, guestName, enabled = fal
   const readyRef = useRef(false);
   const doorRef = useRef({ hostId: null, channel: null });
 
-  /* Subscribe to my own mailbox before knocking, so an instant admit is caught. */
+  /* Join my own mailbox before knocking, so an instant admit is not missed. */
   useEffect(() => {
     if (!client || !active) return undefined;
 
@@ -448,8 +445,8 @@ export function useInviteGuest({ client, code, guestId, guestName, enabled = fal
   }, [active, client, guestId]);
 
   /**
-   * The knock goes to the *host's* door, so the guest needs a joined channel on
-   * that topic, sending on your own mailbox is a private conversation.
+   * The knock goes to the host's door, so the guest needs a joined channel on
+   * that topic. Sending on your own mailbox would be a private conversation.
    */
   const doorChannelFor = useCallback(async (hostId) => {
     if (doorRef.current.channel && doorRef.current.hostId === hostId) return doorRef.current.channel;

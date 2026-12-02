@@ -1,9 +1,7 @@
 /**
- * KnockToast, the host's door bell.
- *
- * Rendered as a fixed stack so a knock is never missed, even if the session
- * sheet is closed. Fully keyboard reachable, announced politely, and dismissible
- * by declining.
+ * The host's door bell, in a fixed stack so a knock is never missed even with the
+ * session sheet closed. Keyboard reachable, announced politely, and declining
+ * dismisses it.
  */
 
 import Avatar from './Avatar.jsx';

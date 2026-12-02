@@ -1,11 +1,10 @@
 /**
- * dataTransfer, the whole of a device's CoFlow state, in one file.
+ * A device's whole CoFlow state in one file.
  *
- * Everything the app knows lives in this browser's localStorage, which is a
- * promise worth making only if the data can leave. Export writes one readable
- * JSON file; import validates it hard before touching a single key, because a
- * file is exactly the sort of thing that arrives edited, truncated or from
- * another app entirely.
+ * Everything the app knows lives in this browser's localStorage, which is only a
+ * fair promise if the data can leave. Export writes one readable JSON file.
+ * Import validates hard before touching a single key, because a file is exactly
+ * the sort of thing that turns up edited, truncated or from another app.
  */
 
 import { STORAGE_KEYS, isPlainObject, storageKey } from './storage.js';

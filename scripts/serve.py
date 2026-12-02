@@ -1,26 +1,21 @@
 #!/usr/bin/env python3
 """
-serve.py — dependency-free static server for the CoFlow preview.
+Static server for the built app. No dependencies.
 
-Why this exists rather than `python3 -m http.server`:
+It exists instead of `python3 -m http.server` for three reasons. Cache headers,
+because a cached index.html pointing at deleted hashed assets is the classic
+"my update did not show up". A build stamp on every response, so you can see
+which build the browser is really running. And the security headers, which a
+local file server never sends and which the browser suite checks for.
 
-  • The preview proxy sits behind a CDN. Without explicit cache headers an
-    intermediary will happily serve a stale index.html, which then points at
-    hashed assets that no longer exist — the classic "my update didn't show up".
-
-  • So: HTML and other unhashed files are `no-store`, while the content-hashed
-    `/assets/*` files are immutable for a year. The browser can never pin an
-    old document, and it still gets perfect caching for the bundle.
-
-  • Every response carries `X-CoFlow-Build: <js hash>`, so you can prove at a
-    glance which build the browser is actually rendering.
-
-Usage: python3 serve.py [port] [directory]
+Usage: python3 scripts/serve.py [port] [directory]
 """
 
 from __future__ import annotations
 
+import base64
 import gzip
+import hashlib
 import json
 import mimetypes
 import os
@@ -31,13 +26,67 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else int(os.environ.get("PORT", "5173"))
-ROOT = os.path.abspath(sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(__file__), "static-site"))
+ROOT = os.path.abspath(
+    sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "static-site")
+)
 
 # Only genuinely content-hashed filenames (…-CHdDi4_i.js) may be cached forever.
 # The stable entry (`/assets/app.js`, `/assets/app.css`) must always be
 # revalidated, so an old cached document still boots the newest code.
 HASHED_NAME = re.compile(r"[.-][A-Za-z0-9_-]{8,}\.(?:js|css|png|svg|webmanifest)$")
 TEXT_EXTENSIONS = (".html", ".js", ".css", ".svg", ".webmanifest", ".json", ".txt")
+
+
+INLINE_SCRIPT = re.compile(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", re.S)
+
+
+def inline_script_hashes(path: str) -> list[str]:
+    """
+    CSP hashes for the two inline scripts in index.html: the theme flash guard and
+    the stale-build guard. Hashing them keeps script-src free of unsafe-inline.
+    The hashes follow the served document, so a new build never needs a code edit.
+    """
+    try:
+        with open(path, encoding="utf-8") as handle:
+            html = handle.read()
+    except OSError:
+        return []
+
+    hashes = []
+    for body in INLINE_SCRIPT.findall(html):
+        digest = hashlib.sha256(body.encode("utf-8")).digest()
+        hashes.append(f"'sha256-{base64.b64encode(digest).decode('ascii')}'")
+    return hashes
+
+
+def content_security_policy(hashes: list[str]) -> str:
+    """
+    One policy, no nonces (there is no per-request rendering to mint them from).
+
+    connect-src carries Supabase over https and wss, which is the only origin the
+    app talks to. frame-ancestors allows the preview host to embed the app, which
+    is why it cannot be none; everything else is locked to self.
+    """
+    script_src = " ".join(["'self'", *hashes]) if hashes else "'self'"
+    return "; ".join(
+        [
+            "default-src 'self'",
+            f"script-src {script_src}",
+            "style-src 'self' 'unsafe-inline'",
+            "img-src 'self' data:",
+            "font-src 'self' data:",
+            "media-src 'self' blob:",
+            "worker-src 'self'",
+            "manifest-src 'self'",
+            "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
+            # The app is embedded in the preview proxy's iframe; a wildcard here
+            # would let anyone frame it, so it names e2b explicitly.
+            "frame-ancestors 'self' https://*.e2b.app",
+            "base-uri 'none'",
+            "form-action 'self'",
+            "object-src 'none'",
+        ]
+    )
 
 
 def detect_build(directory: str):
@@ -56,6 +105,13 @@ def detect_build(directory: str):
 
 
 BUILD_ENTRY, BUILD_STAMP, BUILD = detect_build(ROOT)
+
+CSP = content_security_policy(inline_script_hashes(os.path.join(ROOT, "index.html")))
+
+# Nothing here asks for a device. Say so, rather than leaving it to inheritance.
+PERMISSIONS_POLICY = (
+    "camera=(), microphone=(), geolocation=(), payment=(), usb=(), display-capture=()"
+)
 
 
 # Only these are worth compressing: JSON config, JS, CSS, SVG, HTML.
@@ -151,6 +207,12 @@ class CoFlowHandler(SimpleHTTPRequestHandler):
             self.send_header("Expires", "0")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy", CSP)
+        self.send_header("Permissions-Policy", PERMISSIONS_POLICY)
+        self.send_header("Cross-Origin-Opener-Policy", "same-origin-allow-popups")
+        self.send_header("Cross-Origin-Resource-Policy", "same-site")
+        # Ignored over plain http, meaningful the moment this sits behind TLS.
+        self.send_header("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         super().end_headers()
 
     def _send_build_json(self) -> None:
@@ -216,7 +278,7 @@ class CoFlowHandler(SimpleHTTPRequestHandler):
 
 def main() -> None:
     if not os.path.isdir(ROOT):
-        sys.stderr.write(f"serve.py: {ROOT} does not exist — run `npm run build` first.\n")
+        sys.stderr.write(f"serve.py: {ROOT} does not exist, run `npm run build` first\n")
         raise SystemExit(1)
 
     handler = partial(CoFlowHandler, directory=ROOT)

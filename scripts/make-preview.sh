@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
-# Regenerate preview.html — one self-contained file (CSS + JS inlined) that runs
-# from a file:// URL inside the workspace viewer, where the origin is `null` and
-# any fetched module is blocked by CORS.
+# Build preview.html: one self-contained file with CSS and JS inlined, for viewers
+# that open it from a file:// URL where a fetched module would be blocked.
 set -euo pipefail
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 npx vite build --config vite.preview-inline.config.js >/dev/null
 python3 - <<'PY'
 import re, pathlib

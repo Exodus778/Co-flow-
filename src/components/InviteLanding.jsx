@@ -1,9 +1,7 @@
 /**
- * InviteLanding, the guest's side of the door.
- *
- * Shown while an `?i=` invite is in the URL and nothing has been admitted yet.
- * The guest can read the room, the length and the start time, but never sees
- * presence, members or the room topic until the host lets them in.
+ * The guest's side of the door, shown while an ?i= invite is in the URL and nobody
+ * has been admitted yet. The guest can read the room, the length and the start
+ * time, but sees no presence and no topic until the host lets them in.
  */
 
 import { useEffect, useState } from 'react';

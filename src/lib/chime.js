@@ -1,26 +1,22 @@
 /**
- * chime.js, procedural notification tones.
+ * Procedural notification tones, built from oscillators and an envelope. No
+ * assets, no library, no new Audio(). Big moments (a sprint ending, a goal
+ * checked off) get a harmonic chime; small ones (start, pause, a knock at the
+ * door) get a short quiet figure, so the app acknowledges you without interrupting
+ * the room.
  *
- * Every cue is synthesised from oscillators and an envelope: no assets, no
- * libraries, no `new Audio()`. There are two families. Big moments (a sprint
- * ending, a goal checked off) get a harmonic chime; small movements (starting,
- * pausing, someone knocking at the door) get a short, quiet figure so the app
- * acknowledges what you did without interrupting the room.
- *
- * The palette follows the theme. Midnight is low and warm, Matcha sits a whole
- * tone higher with a rounder filter, Paper is brightest and most bell like. Same
- * gesture, different material, so switching theme changes how the app sounds and
- * not only how it looks.
+ * The palette follows the theme: Midnight is low and warm, Matcha sits a tone
+ * higher with a rounder filter, Paper is brightest. Same gesture, different
+ * material.
  */
 
 import { resumeAudio } from './audioEngine.js';
 
 /**
- * Which cues are allowed to make a sound. Module state rather than props,
- * because the sprint engine, the goal queue, the door and the room all ring
- * these, and threading one preference through four hooks would couple them to
- * settings for no reason. Defaults are permissive so audio works before prefs
- * have hydrated.
+ * Which cues are allowed to sound. Module state rather than props, because the
+ * sprint engine, the goal queue, the door and the room all ring these, and
+ * threading one preference through four hooks would couple them to settings for
+ * no reason. Defaults are permissive so audio works before preferences hydrate.
  */
 const cuePreferences = { session: true, goal: true, interface: true };
 
@@ -117,8 +113,8 @@ const CHIME_VOICES = {
 };
 
 /*
- * Theme material. `ratio` transposes the whole figure, `filter` moves the
- * low-pass corner, `overtone` changes how much triangle sits under the sine.
+ * Theme material. ratio transposes the figure, filter moves the low-pass corner,
+ * overtone decides how much triangle sits under the sine.
  */
 const CHIME_THEMES = {
   midnight: { ratio: 1, filter: 1, overtone: 0.22 },
@@ -135,8 +131,8 @@ export function setChimeTheme(theme) {
 export const getChimeTheme = () => chimeTheme;
 
 /**
- * Play a cue. Safe to call from any handler: it no-ops when audio is unsupported
- * or blocked, and never throws.
+ * Play a cue. Safe from any handler: it does nothing when audio is unsupported or
+ * still locked, and never throws.
  * @param {'session'|'goal'|'start'|'pause'|'resume'|'knock'|'join'} kind
  */
 export async function playChime(kind = 'session') {

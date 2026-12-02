@@ -1,9 +1,8 @@
 /**
- * SessionSheet, session length, live sprints to follow, and the invite door.
+ * Session length, live sprints to follow, and the invite door.
  *
- * This is the one surface that changes the length of a sprint: the timer card
- * keeps its own design untouched, and every "choose a timer" decision lives
- * here (and in onboarding), so there is exactly one place to look.
+ * This is the only surface that changes the length of a sprint. The timer card
+ * keeps its own design, so every "choose a timer" decision lives in one place.
  */
 
 import { useCallback, useEffect, useState } from 'react';
@@ -116,7 +115,7 @@ export default function SessionSheet({
         </button>
       }
     >
-      {/* -------------------------------- length -------------------------------- */}
+      {/* Length */}
       <section aria-labelledby="length-heading">
         <div className="flex items-baseline justify-between gap-3">
           <h3 id="length-heading" className="text-[0.78rem] font-semibold uppercase tracking-[0.14em] text-muted">
@@ -179,7 +178,7 @@ export default function SessionSheet({
 
       <div className="my-4 h-px bg-line/60" aria-hidden="true" />
 
-      {/* ------------------------------ live sprints ----------------------------- */}
+      {/* Live sprints */}
       <section aria-labelledby="sprints-heading">
         <div className="flex items-center justify-between gap-2">
           <h3 id="sprints-heading" className="text-[0.78rem] font-semibold uppercase tracking-[0.14em] text-muted">
@@ -229,7 +228,7 @@ export default function SessionSheet({
 
       <div className="my-4 h-px bg-line/60" aria-hidden="true" />
 
-      {/* --------------------------------- door --------------------------------- */}
+      {/* Door */}
       <section aria-labelledby="invite-heading">
         <div className="flex items-center gap-2">
           <DoorGlyph className="h-4 w-4 text-accent" />

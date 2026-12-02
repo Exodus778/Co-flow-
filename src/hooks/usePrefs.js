@@ -1,10 +1,10 @@
 /**
- * usePrefs, persisted preferences plus the side effects they own.
+ * Saved preferences plus the side effects they own.
  *
- * Two of these cannot be expressed as props: the reduce-motion flag has to
- * reach CSS (an attribute on <html>) and GSAP (a global time scale), and the
- * chime flags have to reach two hooks that don't know about settings. Both are
- * applied here, once, in effects, so no component has to know prefs exist.
+ * Two of these cannot be props. The reduce-motion flag has to reach CSS as an
+ * attribute on <html> and GSAP as a global time scale, and the cue flags have to
+ * reach two hooks that know nothing about settings. Both are applied here, once,
+ * so no component has to know preferences exist.
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -34,10 +34,9 @@ export function usePrefs() {
   }, [prefs.chimeSession, prefs.chimeGoal, prefs.chimeInterface]);
 
   /*
-   * "Less motion", belt and braces. The CSS rules in index.css zero out
-   * transitions and animations, and GSAP's global timeline is sped up so a
-   * tween that is mid-flight finishes immediately rather than being stranded
-   * half-applied. Restored to real time when switched back off.
+   * Less motion, belt and braces. index.css zeroes transitions and animations, and
+   * GSAP's global timeline is sped up so a tween already in flight finishes
+   * instead of being stranded half-applied. Switching back restores real time.
    */
   useEffect(() => {
     const root = document.documentElement;

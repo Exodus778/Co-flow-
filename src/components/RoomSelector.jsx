@@ -1,8 +1,7 @@
 /**
- * RoomSelector, horizontal, thumb-scrollable room tabs.
- *
- * Each room carries its own emblem, so the four rooms are distinguishable before
- * you read a single word. Scrolls on mobile (no page overflow), wraps on desktop.
+ * Horizontal room tabs that scroll with a thumb. Each room carries its own
+ * emblem, so the four are distinguishable before you read a word. Scrolls on
+ * mobile, wraps on desktop.
  */
 
 import { ROOMS } from '../data/rooms.js';

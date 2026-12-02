@@ -1,14 +1,10 @@
 /**
- * prefs.js, the shape, defaults and validator for user preferences.
+ * The shape, defaults and validator for saved preferences.
  *
- * Everything here is a *default*: a preference never overrides something you
- * are actively adjusting in the room (the theme switcher, the volume sliders).
- * That keeps one rule: settings decides how the app starts, the room decides
- * what happens right now.
- *
- * Stored as a single validated object under `coflow.v1:prefs`. One key means
- * one parse, one failure mode, and an unknown/corrupt payload degrades to
- * defaults instead of poisoning hydration the way five independent keys would.
+ * A preference decides how the app starts, never what is happening right now: it
+ * does not fight the theme switcher or the volume sliders. Everything lives under
+ * one key, coflow.v1:prefs, so a corrupt payload falls back to defaults instead of
+ * half-poisoning hydration.
  */
 
 import { isPlainObject } from './storage.js';

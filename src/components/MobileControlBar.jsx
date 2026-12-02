@@ -1,6 +1,6 @@
 /**
- * MobileControlBar, thumb-reachable transport that appears once the hero timer
- * card scrolls out of view. Desktop never sees it.
+ * Thumb-reachable transport, shown once the hero timer scrolls out of view.
+ * Desktop never sees it.
  */
 
 import { useEffect, useState } from 'react';

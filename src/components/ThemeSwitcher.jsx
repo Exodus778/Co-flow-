@@ -1,14 +1,13 @@
 /**
- * ThemeSwitcher, the colour control, in two shapes.
+ * The colour control, in two shapes.
  *
- * `ThemeDropdown` is the shape the app ships: a single swatch that opens the
- * three choices only when you ask for them, then folds itself away again.
- * `ThemeSwitcher` is the segmented row kept for the Settings sheet, where the
- * options sit inside an already-opened dialog and belong on the page.
+ * ThemeDropdown is what the app ships: one swatch that opens the three choices
+ * when asked and folds away again. ThemeSwitcher is the segmented row kept for the
+ * settings sheet, where the options belong on the page inside an open dialog.
  *
- * Both share the same swatch markup and the same pressed-state semantics, so a
- * screen reader hears one control, not two. The colour cross-fade itself is
- * handled by the CSS-variable tween in useTheme; GSAP only adds the small pop.
+ * Both share the swatch markup and the pressed-state semantics, so a screen reader
+ * hears one control rather than two. The cross-fade itself is the CSS-variable
+ * tween in useTheme; GSAP only adds the small pop.
  */
 
 import { useEffect, useId, useRef, useState } from 'react';

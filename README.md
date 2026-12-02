@@ -7,12 +7,25 @@ company while you work. No accounts, no tracking, nothing stored on a server.
 npm install
 npm run dev      # http://localhost:5173, hot reload
 npm run lint     # eslint, zero warnings
-npm run build    # production build → dist/
-npm run publish  # build → static-site/ on one build stamp (this is the app)
-./serve.sh       # dependency-free static server for the built app (port 5173)
+npm run build    # production build to dist/
+npm run publish  # build, precompress, and copy to static-site (this is the app)
+npm run serve    # static server for static-site, port 5173
+npm run verify   # seven browser suites against it
 ```
 
-`serve.sh` runs `serve.py`, a dependency-free static server built for one problem:
+Restart the server after a publish: it reads the build stamp once at boot, and a
+server still holding the old stamp will make every browser reload itself (see the
+stale-build row below). That is the intended behaviour, not a bug.
+
+```
+scripts/
+  serve.py         static server: cache headers, build stamp, security headers
+  serve.sh         boot it against static-site
+  precompress.mjs  brotli + inline the stylesheet, after vite build
+  make-preview.sh  build preview.html, one self-contained file
+```
+
+`serve.py` is built for one problem:
 **an update that doesn't show up.** A served page has to be correct even when
 something between the app and the browser is holding on to an old copy.
 
@@ -25,8 +38,19 @@ something between the app and the browser is holding on to an old copy.
 | `index.html` compares its stamp with `/build.json` and reloads once | a stale document notices it is stale instead of looking like a missing feature |
 | the bundle compares its compiled id with the document's stamp and reloads once | a fresh document with a stale bundle reconciles instead of silently serving old features |
 | `/assets/index-<old-hash>.js` is remapped to `app.js` | a document cached before the switch to stable names still boots, instead of 404-ing into a blank screen |
-| `X-CoFlow-Build: app.js/202611301416` on every response | you can prove which build the browser is rendering without devtools |
+| `X-CoFlow-Build: app.js/<stamp>` on every response | you can prove which build the browser is rendering without devtools |
 | SPA fallback for extension-less paths | deep links and the invite route work on a hard refresh |
+
+It also sends the response headers a static host should send, which a file server
+never does: a `Content-Security-Policy` with no `unsafe-inline` in `script-src`
+(the two inline guards in `index.html` are hashed at boot, so the policy follows
+the document), `connect-src` limited to Supabase over `https` and `wss`,
+`frame-ancestors` naming only this origin and the preview host, HSTS,
+`Permissions-Policy` denying every device, and `Cross-Origin-Opener-Policy`. The
+production suite asserts each of them. If you deploy behind Nginx, Vercel or
+Cloudflare, copy the same header block into that config; the file is
+`content_security_policy()` in `scripts/serve.py`, and the inline hashes must be
+recomputed per build, which is why the server does it rather than the build.
 
 `npm run publish` is the only way the app should be produced. It pins a single
 build id (`COFLOW_BUILD_ID`), so `dist/`, `static-site/` and any single-file copy
@@ -80,9 +104,9 @@ directly.
 
 **Shared rooms**, Supabase Realtime presence on a per-room topic. Presence
 carries `{ name, task, state, modeId, minutes, sprintEndsAt }`, all validated and
-clamped on arrival. Peers see each other's clocks and can follow any live sprint;
-a simulated cast of peers keeps the room feeling inhabited when nobody else is
-online.
+clamped on arrival. Peers see each other's clocks and can follow any live sprint.
+An empty room looks empty: there are no invented people in it, and the card says
+"waiting for company" rather than filling the space with strangers.
 
 **Settings**, a gear in the header (or the `,` key) opens one sheet that decides
 how CoFlow *starts*: display name, theme and a less-motion switch, the default
@@ -301,11 +325,10 @@ src/
     useSupabaseClient.js     one lazy client for every consumer
     useAuth.js               optional accounts: signup, signin, magic link, signout
     useRoomDoor.js           useInviteHost + useInviteGuest (knock protocol)
-    useAmbientAudio.js       Web Audio channel graph, saved mixes, sleeps with the tab
+    useAmbientAudio.js       Web Audio graph, saved mixes, sleeps with the tab by default
     useGoals.js              queue, pinned goal, streak, log
     useTheme.js              theme + persistence
     usePrefs.js              preferences + the side effects they own
-    useRoomPresence.js       simulated cast (fallback when nobody is online)
   components/
     icons/index.jsx          brand mark + 14 custom glyphs (24px, 1.75 stroke)
     illustrations.jsx        empty-state drawings, same vocabulary
@@ -318,7 +341,7 @@ src/
     Onboarding.jsx           name → room → length, shown once, after the door
     BottomSheet.jsx          sheet on phones, dialog on desktop
     RoomHeader.jsx           cover, emblem, presence, session pills
-    RoomPresence.jsx         avatar row / illustrated empty state
+    RoomPresence.jsx         who is here, or an illustrated empty state
     TimerPanel.jsx           ring, digits, transport (design unchanged)
     ...                      AudioMixer, GoalQueue, TopNav, ThemeSwitcher, …
   lib/
@@ -328,12 +351,12 @@ src/
     storage.js               namespaced, validated localStorage
     dataTransfer.js          export, validated import, delete everything
     audioEngine.js chime.js  procedural sound
+  data/rooms.js              four rooms: name, tagline, clock, capacity
   components/AuthScreen.jsx  the account surface: signup, signin, link sent, confirm, recovery
-public/sw.js                 offline shell, cache named for the build
-scripts_precompress.mjs      inline the CSS, stamp chunk imports, write brotli
-  data/rooms.js              four rooms, their cast and task pools
-public/                      icon set, manifest, OG card, service worker
-public/fonts/                Spectral + Karla, woff2, latin subset (84 KB)
+public/                      icons, manifest, OG card, service worker
+public/fonts/                Spectral and Karla, woff2, latin subset (84 KB)
+scripts/precompress.mjs      inline the CSS, stamp chunk imports, write brotli
+docs/                        the roadmap and the QA report
 ```
 
 ### Storage keys
@@ -433,18 +456,18 @@ next step, if it is ever worth it, is a smaller animation layer than GSAP.
 
 ## What would come next
 
-A prioritised list lives in [`NEXT-STEPS.md`](./NEXT-STEPS.md), kept honest as
-items land: what is left is the mail sender, the last accessibility and
+A prioritised list lives in [`docs/NEXT-STEPS.md`](./docs/NEXT-STEPS.md), kept
+honest as items land: what is left is the mail sender, the last accessibility and
 performance edges, and the handful of product decisions still open.
 
 ## Verification
 
 `npm run verify` runs seven browser suites against the built app (`tests/`, ~3
 minutes): core flows (16), settings (22), accounts (44), security/adversarial (15),
-production/serving (23), accessibility via axe-core (10) and the returning-user
-pass (31). The last full pass was **161/161, 0/7 suites failing** on build
-20261202063711; the detailed report with findings and residual risks is
-[`QA-REPORT.md`](./QA-REPORT.md). `.github/workflows/verify.yml` runs the same
+production/serving (25), accessibility via axe-core (10) and the returning-user
+pass (31). The last full pass was **163/163, 0/7 suites failing** on build
+20261202075007; the detailed report with findings and residual risks is
+[`docs/QA-REPORT.md`](./docs/QA-REPORT.md). `.github/workflows/verify.yml` runs the same
 seven suites on every push, with Chromium only.
 
 The returning-user suite is the newest one and the most opinionated: it presses
@@ -469,8 +492,11 @@ paths are produced by answering Supabase's endpoints locally. Axe reports **zero
 violations, not even a minor one, on the account screen, the room in all three
 themes, onboarding, the settings dialog and the session sheet.
 
-`tests/` needs the app running (`./serve.sh`) and Chromium at `$CHROME`; `COFLOW_URL`
-points the suites somewhere else.
+`tests/` needs the app running (`npm run serve`) and Chromium at `$CHROME`;
+`COFLOW_URL` points the suites somewhere else. The accessibility suite bypasses the
+content security policy so it can inject axe, which is the one thing a test needs
+that a visitor never does; the policy itself is asserted over HTTP in the
+production suite.
 
 Run against the production build in Chromium, two isolated browser contexts plus a
 third public visitor:

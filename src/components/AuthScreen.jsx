@@ -1,15 +1,15 @@
 /**
- * AuthScreen, the doorway, set like a printed page.
+ * The doorway, set like a printed page.
  *
- * One centred column of type: a serif statement, a quiet rule, and fields that
- * are lines rather than boxes. Colour comes from the same tokens as the room, so
- * the page changes with the theme it was opened in, and the theme can be changed
- * from here without leaving.
+ * One centred column of type: a serif statement, a quiet rule, and fields that are
+ * lines rather than boxes. Colour comes from the same tokens as the room, so the
+ * page matches the theme it was opened in, and the theme can be changed from here
+ * without leaving.
  *
  * Nothing on this surface is required. The guest door is a plain link at the
  * bottom, and closing the page puts you back exactly where you stood.
  *
- * States: idle → submitting → (confirm | link-sent) | error.
+ * States: idle, submitting, then confirm or link-sent or error.
  */
 
 import { useEffect, useId, useRef, useState } from 'react';
@@ -132,7 +132,13 @@ export default function AuthScreen({
   const passwordRef = useRef(null);
   const restoreRef = useRef(null);
 
-  /* Reset the surface every time it opens. */
+  /* Focus, scroll lock and Escape, the same contract as every other surface.
+   *
+   * The element to return to is captured once per open and the close handler is
+   * read through a ref, because the parent re-renders on every timer tick and a
+   * fresh onClose identity must not re-run this effect. If it did, focus would be
+   * restored to a control inside a surface that is unmounting.
+   */
   useEffect(() => {
     if (!open) return;
     setMode(initialMode);

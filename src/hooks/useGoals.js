@@ -1,9 +1,9 @@
 /**
- * useGoals, the micro-goal queue, single active focus and daily streak.
+ * The micro-goal queue, the single active focus and the daily streak.
  *
- * Every mutation is pure-ish and happens inside a functional state updater.
- * Persistence is validated on read (see `validateGoalState`) so a tampered or
- * corrupted localStorage payload can never crash or pollute the app.
+ * Every mutation happens inside a functional state updater. Persistence is
+ * validated on read, so a tampered or corrupted payload cannot crash the app or
+ * pollute it.
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';

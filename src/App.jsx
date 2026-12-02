@@ -1,15 +1,12 @@
 /**
- * CoFlow, an aesthetic body-doubling focus room.
+ * CoFlow: a body-doubling focus room.
  *
- * App is the composition root: it owns the hooks, persists the selected room and
- * passes narrow, typed prop bundles down to purely presentational sections.
- * Layout: asymmetric bento on desktop, two-column on tablet, single fluid column
- * on phones.
+ * App is the composition root. It owns the hooks, persists the chosen room and
+ * hands narrow prop bundles to presentational sections. Layout is a bento on
+ * desktop, two columns on tablet, one column on a phone.
  *
- * Three flows meet here:
- *   • the sprint engine (usePomodoro) with selectable lengths and resumable clocks
- *   • shared presence (useRealtimeRoom) on a public or invite-only topic
- *   • the door (useRoomDoor) that hands out that topic one guest at a time
+ * Three flows meet here: the sprint engine, shared presence on a public or
+ * invite-only topic, and the door that hands that topic out one guest at a time.
  */
 
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -34,7 +31,6 @@ import { useTheme } from './hooks/useTheme.js';
 import { usePomodoro } from './hooks/usePomodoro.js';
 import { useAmbientAudio } from './hooks/useAmbientAudio.js';
 import { useGoals } from './hooks/useGoals.js';
-import { useRoomPresence } from './hooks/useRoomPresence.js';
 import { useRealtimeRoom } from './hooks/useRealtimeRoom.js';
 import { useSupabaseClient } from './hooks/useSupabaseClient.js';
 import { useInviteGuest, useInviteHost } from './hooks/useRoomDoor.js';
@@ -43,15 +39,15 @@ import { useAuth } from './hooks/useAuth.js';
 import { playChime, setChimeTheme } from './lib/chime.js';
 
 /*
- * Everything that opens only after a decision is a separate chunk: the sheets,
- * setup, the invite landing. They are the largest components in the app and none
- * of them belongs in the first paint, which is the room you asked for or the
- * account page in front of it.
+ * Every surface that opens after a decision is its own chunk: the sheets, setup,
+ * the invite landing. They are the biggest components in the app and none of them
+ * belongs in the first paint, which is the room or the account page in front of
+ * it.
  */
 /**
- * Mount a lazy surface the first time it is asked for, then leave it mounted.
- * A Suspense boundary that renders a closed sheet still downloads its chunk, so
- * the fetch has to wait for the same click the sheet does.
+ * Mount a lazy surface the first time it is asked for, then leave it mounted. A
+ * Suspense boundary around a closed sheet still downloads its chunk, so the fetch
+ * has to wait for the same click.
  */
 function useOnceOpen(open) {
   const [opened, setOpened] = useState(Boolean(open));
@@ -106,12 +102,10 @@ function saveGuestSession(value) {
 }
 
 /**
- * Two build ids, on purpose.
- *
- * `compiledBuild` is baked into this bundle by Vite's `define`, it is the build
- * the *code* came from. `documentBuild` is the stamp in the HTML around it. If a
- * cache ever pairs a fresh document with a stale bundle, the two disagree and
- * the app can say so out loud instead of quietly serving yesterday's features.
+ * Two build ids, on purpose. compiledBuild is baked into this bundle by Vite's
+ * define, so it names the code. documentBuild is the stamp in the HTML around it.
+ * If a cache ever pairs a fresh document with a stale bundle the two disagree, and
+ * the app can say so instead of quietly serving yesterday's features.
  */
 const compiledBuild = typeof __COFLOW_BUILD__ === 'string' ? __COFLOW_BUILD__ : 'dev';
 const documentBuild =
@@ -131,7 +125,7 @@ export default function App() {
     return readStorage(STORAGE_KEYS.room, validateRoomId, DEFAULT_ROOM_ID);
   });
 
-  const { room, peers: simulatedPeers, pulse: simulatedPulse } = useRoomPresence(roomId);
+  const room = getRoom(roomId);
 
   /* ?name= lets one link seed a second browser with a different identity. */
   const [displayName, setDisplayName] = useState(() => {
@@ -145,16 +139,14 @@ export default function App() {
   const [sessionOpen, setSessionOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  /* ------------------------------- the door -------------------------------- */
+  /* The door */
 
   /*
-   * The account page is the first thing a new visitor sees. It is a doorway, not
-   * a wall: answering it either way (sign in, or continue as a guest) is
-   * remembered on this device, so only the first visit pays for it.
-   *
-   * Invite links skip it entirely; a link from a friend should never meet an
-   * account form. Devices that completed setup before this existed are treated
-   * as answered, so nobody is asked twice for the same thing.
+   * The account page is the first thing a visitor sees. It is a doorway rather
+   * than a wall: answering it either way is remembered on this device, so only the
+   * first visit pays for it. Invite links skip it entirely, because a link from a
+   * friend should never meet an account form. Devices that finished setup before
+   * this existed count as answered, so nobody is asked twice.
    */
   const inviteParam = useMemo(
     () => new URLSearchParams(window.location.search).get('i'),
@@ -175,7 +167,7 @@ export default function App() {
   const preferences = usePrefs();
   const [showOnboarding, setShowOnboarding] = useState(!onboardedBefore);
 
-  /* ----------------------------- invite state ----------------------------- */
+  /* Invite state */
 
   const [inviteCode, setInviteCode] = useState(inviteParam);
   const parsedInvite = useMemo(
@@ -210,11 +202,11 @@ export default function App() {
   const { toggle: toggleTimer, adoptSprint, scheduleSprint, setMinutes } = timer;
 
   /*
-   * Stale-bundle guard. If the document is from a newer build than the code
-   * inside it, the page is showing an older app than the server is serving , 
-   * the exact symptom of "the feature I just shipped isn't there". Reload once
-   * against the document's build; the asset URLs are versioned, so the reload
-   * cannot hand us the same stale bundle back.
+   * Stale-bundle guard. When the document is newer than the code inside it, the
+   * page is showing an older app than the server is serving, which is exactly
+   * what "the feature I shipped is not there" looks like. Reload once against the
+   * document's build; asset URLs are versioned, so that reload cannot hand back
+   * the same stale bundle.
    */
   useEffect(() => {
     if (!documentBuild || documentBuild === compiledBuild) return;
@@ -242,9 +234,9 @@ export default function App() {
   }, []);
 
   /*
-   * Leaving the doorway, by signing in or by taking the guest path, answers it
-   * for this device. A signed-in visitor obviously never needs it again, and an
-   * invite link never counts: that visitor did not come here for an account.
+   * Leaving the doorway by signing in or taking the guest path answers it for
+   * this device. A signed-in visitor never needs it again, and an invite link
+   * never counts, because that visitor did not come for an account.
    */
   const closeAuth = useCallback(() => {
     setAuthOpen(false);
@@ -253,9 +245,8 @@ export default function App() {
   }, [inviteParam]);
 
   /*
-   * An account carries your identity, so a name that was only ever generated
-   * ("Guest K3F") is replaced by the one you signed up with. A name you typed
-   * yourself is never overwritten.
+   * An account carries your identity, so a generated name (Guest K3F) gives way
+   * to the one you signed up with. A name you typed is never overwritten.
    */
   const isGeneratedName = (value) => /^guest\b/i.test(String(value ?? '').trim());
 
@@ -295,7 +286,7 @@ export default function App() {
     [auth.status],
   );
 
-  /* ---------------------------- the door, host ---------------------------- */
+  /* The door, host */
 
   const host = useInviteHost({
     client,
@@ -385,7 +376,7 @@ export default function App() {
     saveGuestSession(null);
   }, []);
 
-  /* --------------------------- shared presence ---------------------------- */
+  /* Shared presence */
 
   const identity = useMemo(
     () => ({
@@ -477,18 +468,17 @@ export default function App() {
     [host, privateTopic, leaveGuestTopic],
   );
 
-  /* Everything the room header needs: real peers when someone else is here,
-     otherwise the local simulated cast. */
+  // Everything the room header needs. Peers are whoever is actually on the
+  // channel, self included, so an empty room reads as empty.
   const presence = useMemo(() => {
-    const list = hasRemotePeers ? realtime.peers : simulatedPeers;
+    const list = realtime.peers;
     return {
       peers: list,
-      pulse: simulatedPulse,
       focusedCount: list.filter((peer) => peer.state === 'focusing').length,
-      isSimulated: !hasRemotePeers,
+      alone: !hasRemotePeers,
       isLive: realtime.isLive,
       status: realtime.status,
-      lastEvent: hasRemotePeers ? realtime.lastEvent : null,
+      lastEvent: realtime.lastEvent,
       name: displayName,
       onRename: handleRename,
       onOpenSession: () => setSessionOpen(true),
@@ -501,8 +491,6 @@ export default function App() {
     realtime.isLive,
     realtime.status,
     realtime.lastEvent,
-    simulatedPeers,
-    simulatedPulse,
     displayName,
     handleRename,
     host.invite,
@@ -522,7 +510,7 @@ export default function App() {
     return () => window.clearTimeout(timeout);
   }, [notice]);
 
-  /* ------------------------------- onboarding ----------------------------- */
+  /* Onboarding */
 
   const finishOnboarding = useCallback(
     ({ name, roomId: nextRoom, minutes }) => {
@@ -699,7 +687,7 @@ export default function App() {
         </div>
 
         <div className="flex flex-col gap-5 lg:grid lg:grid-cols-12 lg:gap-6">
-          {/* ---------------- Left / centre column (7 of 12) ---------------- */}
+          {/* Left / centre column (7 of 12) */}
           <div className="flex flex-col gap-5 lg:col-span-7 lg:gap-6">
             <div data-entrance>
               <RoomHeader room={room} presence={presence} />
@@ -729,7 +717,7 @@ export default function App() {
             </div>
           </div>
 
-          {/* ---------------- Right column (5 of 12) ---------------- */}
+          {/* Right column (5 of 12) */}
           <div className="flex flex-col gap-5 md:grid md:grid-cols-2 md:gap-5 lg:col-span-5 lg:flex lg:flex-col lg:gap-6">
             <div data-entrance>
               <AudioMixer

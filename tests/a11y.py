@@ -1,9 +1,12 @@
-"""a11y.py, axe-core against the real build, plus the keyboard path.
+"""Accessibility: axe-core against the real build, plus the keyboard path.
 
-axe is injected from node_modules (no network, no CDN). We run it on the states a
-person actually meets: first run, the room in each of the three themes, the
-settings dialog and the session sheet. Violations are reported by impact so the
-serious ones are impossible to miss.
+axe is injected from node_modules, so no network and no CDN. The context sets
+bypass_csp because the app's policy (rightly) refuses injected inline script, and
+injecting axe is the one thing a test needs that a visitor never does. The header
+itself is checked in the production suite. Axe runs on the states
+a person actually meets: first run, the room in each of the three themes, the
+settings dialog and the session sheet. Violations are grouped by impact, so the
+serious ones are hard to miss.
 """
 
 import asyncio
@@ -63,7 +66,7 @@ async def main():
         browser = await p.chromium.launch(executable_path=CH, args=LAUNCH_ARGS)
 
         # ---------------------------------------- first run: door, then setup
-        ctx = await browser.new_context(viewport={"width": 1280, "height": 900})
+        ctx = await browser.new_context(viewport={"width": 1280, "height": 900}, bypass_csp=True)
         page = await ctx.new_page()
         await page.goto(BASE, wait_until="load")
         await page.wait_for_timeout(1400)
@@ -81,7 +84,7 @@ async def main():
 
         # ------------------------------------------------ the room, three themes
         for theme, title in [("midnight", "Midnight"), ("matcha", "Matcha"), ("paper", "Paper")]:
-            ctx = await browser.new_context(viewport={"width": 1280, "height": 900})
+            ctx = await browser.new_context(viewport={"width": 1280, "height": 900}, bypass_csp=True)
             await ctx.add_init_script(BOOTED)
             await ctx.add_init_script(
                 f"localStorage.setItem('coflow.v1:theme', '\"{theme}\"');"

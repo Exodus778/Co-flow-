@@ -1,10 +1,10 @@
 /**
- * TimerRing, the hero SVG progress ring.
+ * The hero progress ring.
  *
- * The ring is driven by GSAP's `quickTo`, which is purpose-built for exactly this
- * pattern: a value that updates a few times per second but must animate smoothly
- * in between. The dash offset is animated on the compositor-friendly stroke
- * property, and the whole tween is killed on unmount.
+ * GSAP's quickTo drives the arc. It is built for exactly this: a value that
+ * changes a few times a second and has to animate smoothly in between. The dash
+ * offset animates on stroke, which the compositor handles well, and the tween is
+ * killed on unmount.
  */
 
 import { useEffect, useId, useRef } from 'react';

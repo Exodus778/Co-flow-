@@ -1,17 +1,15 @@
 /**
- * inviteCode.js, signed, expiring invite codes.
+ * Signed, expiring invite codes.
  *
- * A code is `<base64url(payload)>.<base64url(hmac)>`. The payload is readable
- * on purpose (the guest needs the room name, length and start time to show a
- * sensible door screen) but it is *not* trusted by the guest, and it cannot be
- * edited by anyone: the HMAC is keyed with a secret that only lives in the
- * host's tab.
+ * A code is base64url(payload) + "." + base64url(hmac). The payload is readable
+ * on purpose, since the guest needs the room name, length and start time for the
+ * door screen, but it is not trusted by the guest and cannot be edited by anyone:
+ * the HMAC is keyed with a secret that only exists inside the host's tab.
  *
- * What that buys us without a database:
- *   • expiry      , `e` is inside the signature, so it can't be extended
- *   • integrity   , a guest can't quietly change the length or start time
- *   • rotation    , a new nonce invalidates every previously minted code
- *   • revocation  , rotating also re-keys the room topic (see useRoomDoor)
+ * Without a database that still gives expiry, because the expiry sits inside the
+ * signature; integrity, because the length and start time cannot be changed;
+ * rotation, because a new nonce voids every code minted before it; and
+ * revocation, because rotating also re-keys the room topic.
  */
 
 import { randomToken } from './realtime.js';
@@ -20,7 +18,7 @@ const VERSION = 1;
 const CODE_VERSION_SUPPORTED = new Set([VERSION]);
 const MAX_CODE_LENGTH = 512;
 
-/* ------------------------------- base64url -------------------------------- */
+/* Base64url */
 
 const toBase64Url = (bytes) => {
   let binary = '';
@@ -44,7 +42,7 @@ const encodeJson = (value) => toBase64Url(new TextEncoder().encode(JSON.stringif
 
 const decodeJson = (value) => JSON.parse(new TextDecoder().decode(fromBase64Url(value)));
 
-/* ---------------------------------- hmac ---------------------------------- */
+/* Hmac */
 
 const importKey = async (secret) =>
   window.crypto.subtle.importKey(
@@ -71,7 +69,7 @@ const timingSafeEqual = (a, b) => {
   return diff === 0;
 };
 
-/* --------------------------------- public --------------------------------- */
+/* Public */
 
 /**
  * Mint a signed invite.

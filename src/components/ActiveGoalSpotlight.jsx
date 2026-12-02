@@ -1,8 +1,8 @@
 /**
- * ActiveGoalSpotlight, the single thing the user is doing right now.
+ * The single thing the visitor is doing right now.
  *
- * Completing from here plays the same celebration as the queue, then increments
- * the streak. The streak number itself gets its own GSAP pop whenever it grows.
+ * Completing from here plays the same celebration as the queue and then grows the
+ * streak, which gets its own pop when it does.
  */
 
 import { useMemo, useRef } from 'react';
@@ -55,8 +55,8 @@ export default function ActiveGoalSpotlight({
   );
 
   /*
-   * Seven days of check-offs, oldest first. The streak says "how long", which is
-   * a claim; this says "how it has actually gone", which is information. Local
+   * Seven days of check-offs, oldest first. The streak says how long, which is a
+   * claim; this says how it has actually gone, which is information. Local
    * midnight is the boundary, the same one the streak uses.
    */
   const week = useMemo(() => {

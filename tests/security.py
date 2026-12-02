@@ -1,9 +1,9 @@
-"""security.py, adversarial checks against the shipped build.
+"""Adversarial checks against the shipped build.
 
 Everything here attacks the app the way a browser would: hostile URL parameters,
-forged invite codes, script injection through the fields a user actually types in,
-and poisoned localStorage. Two checks are static: what secrets ended up in the
-bundle, and which dangerous sinks exist in the source.
+forged invite codes, script injection through fields a person really types in, and
+poisoned localStorage. Two checks are static: which secrets ended up in the bundle,
+and which dangerous sinks exist in the source.
 """
 
 import asyncio

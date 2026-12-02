@@ -1,9 +1,9 @@
 /**
- * GoalQueue, the micro-goal queue with a single pinned "active" focus.
+ * The micro-goal queue, with one pinned active focus.
  *
- * All text is sanitised (see lib/sanitize.js) and rendered as JSX text nodes.
- * Checking a goal off runs a short GSAP celebration *before* the state mutation,
- * so the strike-through sweep and the row's exit feel connected.
+ * Text is sanitised (see lib/sanitize.js) and rendered as JSX. A check-off runs a
+ * short GSAP celebration before the state changes, so the strike-through sweep and
+ * the row leaving feel like one movement.
  */
 
 import { useRef, useState } from 'react';

@@ -1,8 +1,7 @@
 /**
- * SprintSyncBanner, "someone in this room just started a sprint, want to join?"
- *
- * Joining adopts their mode and their absolute end timestamp, so both clocks
- * finish at the same second. This is the actual body-doubling moment.
+ * "Someone in this room just started a sprint, want to join?" Joining adopts their
+ * mode and their absolute end time, so both clocks finish on the same second. This
+ * is the body-doubling moment.
  */
 
 import { useEffect, useState } from 'react';

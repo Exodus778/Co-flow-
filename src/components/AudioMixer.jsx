@@ -1,8 +1,7 @@
 /**
- * AudioMixer, master toggle plus six independent procedural channels.
- *
- * Every sound is synthesised in the browser (see lib/audioEngine.js). The mixer
- * is collapsed into an accordion on phones and always open on tablet+.
+ * The master toggle and six independent channels. Every sound is synthesised in
+ * the browser (see lib/audioEngine.js). Collapsed to an accordion on phones, open
+ * on tablet and up.
  */
 
 import { useRef, useState } from 'react';

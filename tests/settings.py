@@ -1,5 +1,4 @@
-"""Settings acceptance suite: the new surface plus the core loop it must not break."""
-
+"""Settings: the preferences surface, plus the core loop it must not break."""
 
 import asyncio, re
 import json

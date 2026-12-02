@@ -1,22 +1,16 @@
 /**
- * audioEngine.js, the procedural Web Audio layer.
- *
- * There are no audio files in this project. Every sound is synthesised:
- *   • noise beds are generated into AudioBuffers once and looped
- *     (the modern, glitch-free alternative to a deprecated ScriptProcessorNode),
- *   • filters, LFOs and oscillators shape them into rain / café / brown noise,
- *   • the binaural channel uses a ChannelMergerNode for true ear separation.
- *
- * A single AudioContext is shared by the mixer and the completion chime, and it
- * is only ever created inside a user gesture (see `resumeAudio`).
+ * Procedural ambience. There are no audio files: noise beds are generated into
+ * buffers once and looped, filters and LFOs shape them, and the binaural channel
+ * merges two oscillators so each ear gets its own. One AudioContext is shared
+ * with the completion chime, and it is only ever created inside a gesture.
  */
 
 let sharedContext = null;
 
 /**
- * What the engine last decided to do with the clock. Exposed because "did the
- * tab keep playing?" is otherwise unanswerable from outside, and because the
- * browser suite deserves a straight answer rather than a proxy for one.
+ * What the engine last did with the clock. Exposed because "did it keep playing"
+ * cannot be answered from outside any other way, and the browser suite should
+ * check the real thing rather than a proxy for it.
  */
 function markState(state) {
   try {
@@ -31,7 +25,7 @@ export function isAudioSupported() {
   return Boolean(window.AudioContext || window.webkitAudioContext);
 }
 
-/** Lazily create (or revive) the shared AudioContext. Does not resume it. */
+/** Create (or revive) the shared context. Does not resume it. */
 export function getAudioContext() {
   if (!isAudioSupported()) return null;
   if (!sharedContext || sharedContext.state === 'closed') {
@@ -46,14 +40,13 @@ export function getAudioContext() {
 }
 
 /**
- * Must be called from a user gesture (click / pointerdown / keydown handler).
- * Creates the context if needed and resumes it if the browser suspended it.
+ * Call from a user gesture (click, pointerdown, keydown). Creates the context if
+ * needed and resumes it if the browser has suspended it.
  */
 /**
- * Let the machine rest. Called when the tab is hidden: every oscillator, both
- * wind LFOs and the crackle scheduler would otherwise keep running for a page
- * nobody is looking at. Suspending the shared context stops all of it without
- * tearing the graph down, so coming back is instant and in time.
+ * Park the clock. With the tab hidden, oscillators, wind LFOs and the crackle
+ * scheduler would run for a page nobody is looking at. Suspending stops all of it
+ * without tearing the graph down, so returning is instant and in time.
  */
 export function suspendAudio() {
   const ctx = sharedContext;
@@ -91,9 +84,7 @@ export async function resumeAudio() {
   return ctx;
 }
 
-/* -------------------------------------------------------------------------- */
-/* Noise generation                                                           */
-/* -------------------------------------------------------------------------- */
+/* Noise generation */
 
 const NOISE_SECONDS = 6; // long enough that the loop point is imperceptible
 
@@ -165,9 +156,9 @@ const volumeToGain = (channel, volume) =>
   Math.pow(Math.min(100, Math.max(0, volume)) / 100, EXP_CURVE) * CHANNEL_TRIM[channel];
 
 /**
- * Build the full ambient graph.
+ * Build the ambient graph.
  * @param {AudioContext} ctx
- * @param {Record<string, number>} volumes initial 0 to 100 values per channel
+ * @param {Record<string, number>} volumes initial 0 to 100 per channel
  * @returns {{ master: GainNode, setVolume: Function, setMuted: Function, setMaster: Function, dispose: Function }}
  */
 export function createAmbientGraph(ctx, volumes = {}) {
@@ -201,7 +192,7 @@ export function createAmbientGraph(ctx, volumes = {}) {
     return gain;
   };
 
-  /* ------------------------------ 1. Brown noise ------------------------------ */
+  /* 1. Brown noise */
   const brownGain = makeChannelGain('brown');
   const brownSource = createLoopingNoise(ctx, 'brown');
   const brownLowpass = ctx.createBiquadFilter();
@@ -213,7 +204,7 @@ export function createAmbientGraph(ctx, volumes = {}) {
   register(brownLowpass);
   brownSource.start();
 
-  /* -------------------------------- 2. Soft rain ------------------------------ */
+  /* 2. Soft rain */
   const rainGain = makeChannelGain('rain');
 
   // Body: pink noise through a wide band-pass.
@@ -255,7 +246,7 @@ export function createAmbientGraph(ctx, volumes = {}) {
   register(rainHighpass);
   register(rainHissGain);
 
-  /* -------------------------------- 3. Café hum ------------------------------- */
+  /* 3. Café hum */
   const cafeGain = makeChannelGain('cafe');
 
   // Room rumble: heavily low-passed brown noise.
@@ -295,7 +286,7 @@ export function createAmbientGraph(ctx, volumes = {}) {
   register(cafeLFO);
   register(cafeLFODepth);
 
-  /* ------------------------------- 4. Fireplace ------------------------------ */
+  /* 4. Fireplace */
   const fireGain = makeChannelGain('fire');
 
   // Body: brown noise, low and warm, like a room with a stove in it.
@@ -318,12 +309,10 @@ export function createAmbientGraph(ctx, volumes = {}) {
   let fireTimer = null;
 
   /*
-   * Crackles are queued on the audio clock, not fired whenever a timer happens
-   * to run. A hidden tab has its timers clamped to about a second, and the old
-   * version of this turned into a metronome the moment CoFlow went into the
-   * background. Queuing a second and a half ahead keeps the rhythm irregular
-   * even when the timer is late, which is what makes background ambience
-   * sound like a fire rather than a clock.
+   * Crackles are queued on the audio clock rather than fired from a timer. A
+   * hidden tab clamps timers to about a second, which turned the fire into a
+   * metronome; queueing a second and a half ahead keeps it irregular even when
+   * the timer runs late.
    */
   let crackleAt = 0;
 
@@ -372,7 +361,7 @@ export function createAmbientGraph(ctx, volumes = {}) {
   };
   scheduleCrackle();
 
-  /* ------------------------------- 5. Night wind ----------------------------- */
+  /* 5. Night wind */
   const windGain = makeChannelGain('wind');
 
   // Gusts: pink noise through a low-pass whose corner wanders, which reads as air
@@ -412,7 +401,7 @@ export function createAmbientGraph(ctx, volumes = {}) {
   register(windLowpass);
   register(windBody);
 
-  /* --------------------------- 6. Binaural 40Hz focus ------------------------ */
+  /* 6. Binaural 40Hz focus */
   const binauralGain = makeChannelGain('binaural');
 
   const merger = ctx.createChannelMerger(2);
@@ -483,9 +472,9 @@ export function createAmbientGraph(ctx, volumes = {}) {
   };
   scheduleCafeSweep();
 
-  /* ---------------------------------- API ----------------------------------- */
+  /* API */
 
-  /* From here on there is a live graph, and that is worth being able to see. */
+  /* The graph is live from here on, which is worth being able to see. */
   markState('running');
 
   const channelGains = {
@@ -500,7 +489,9 @@ export function createAmbientGraph(ctx, volumes = {}) {
   return {
     master,
 
-    /** What the clock is doing right now, for tests and for `?debug=1`. */
+    /**
+ * What the clock is doing now. Read by the tests and by ?debug=1.
+ */
     state: () => {
       try {
         return ctx.state;

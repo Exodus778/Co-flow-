@@ -1,10 +1,8 @@
 /**
- * sanitize.js, defensive input hygiene.
- *
- * React already escapes everything it renders, so this is *defence in depth*:
- * we normalise, strip markup and control characters, and hard-cap length before
- * anything is stored or displayed. Never use the output as HTML, always bind it
- * through JSX text nodes.
+ * Input hygiene. React already escapes what it renders, so this is depth: it
+ * normalises, strips markup and control characters, and caps length before
+ * anything is stored or shown. The output is always a string bound through JSX,
+ * never HTML.
  */
 
 export const GOAL_MAX_LENGTH = 80;
@@ -18,7 +16,7 @@ const CONTROL_CHARS = /[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u2028\u2029]/g;
 const ZERO_WIDTH = /[\uFEFF]/g;
 
 /**
- * Normalise arbitrary user text into a safe, single-line, length-capped string.
+ * Normalise arbitrary text into a safe, single-line, length-capped string.
  * @param {unknown} input
  * @param {number} maxLength
  * @returns {string}

@@ -1,9 +1,8 @@
-"""production.py, does the built artefact behave like a deployed app?
+"""Does the built artefact behave like a deployed app?
 
-Covers what only shows up once the app is served: response headers and cache
-policy, build-stamp consistency across four independent sources, SPA fallback and
-404 behaviour, compression, boot timings, layout stability, offline handling and
-sprint resumption after reload.
+Only visible once it is served: security headers and cache policy, the build stamp
+agreeing across four independent sources, SPA fallback and 404s, compression, boot
+timings, layout stability, offline handling, and a sprint resuming after reload.
 """
 
 import asyncio, re
@@ -68,10 +67,25 @@ async def main():
         f"{headers.get('CDN-Cache-Control')} / {headers.get('Surrogate-Control')}",
     )
     check("nosniff + referrer policy set", headers.get("X-Content-Type-Options") == "nosniff" and "Referrer-Policy" in headers, "")
+    csp = headers.get("Content-Security-Policy") or ""
     check(
-        "no CSP header (documented gap, not a crash)",
-        "Content-Security-Policy" not in headers,
-        "absent",
+        "CSP locks scripts to self and its inline hashes",
+        csp.startswith("default-src 'self'")
+        and "script-src 'self' 'sha256-" in csp
+        and "'unsafe-inline'" not in csp.split("script-src")[1].split(";")[0],
+        csp[:60] or "absent",
+    )
+    check(
+        "CSP names the preview host as the only outside framer",
+        "frame-ancestors 'self' https://*.e2b.app" in csp,
+        "",
+    )
+    check(
+        "HSTS, Permissions-Policy and COOP are set",
+        headers.get("Strict-Transport-Security", "").startswith("max-age=31536000")
+        and "camera=()" in headers.get("Permissions-Policy", "")
+        and headers.get("Cross-Origin-Opener-Policy", "").startswith("same-origin"),
+        "",
     )
 
     stamp_match = re.search(r'name="coflow-build" content="([0-9]+)"', html)

@@ -1,7 +1,7 @@
 /**
- * BottomSheet, one dialog that becomes a sheet on phones and a centred card on
- * desktop. Escape closes, the scrim closes, focus is trapped to the panel and
- * restored afterwards, and the background stops scrolling while it is open.
+ * One dialog that becomes a sheet on phones and a centred card on desktop. Escape
+ * closes it, the scrim closes it, focus is trapped inside and restored afterwards,
+ * and the page behind stops scrolling while it is open.
  */
 
 import { useEffect, useRef } from 'react';

@@ -44,7 +44,7 @@ jobs:
 
       - name: Serve the build
         run: |
-          PORT=5173 ./serve.sh > /tmp/serve.log 2>&1 &
+          PORT=5173 ./scripts/serve.sh > /tmp/serve.log 2>&1 &
           for _ in $(seq 1 40); do
             if curl -sf -o /dev/null http://127.0.0.1:5173/; then exit 0; fi
             sleep 0.5
@@ -52,7 +52,7 @@ jobs:
           cat /tmp/serve.log
           exit 1
 
-      - name: Six browser suites
+      - name: Browser suites
         run: ./tests/run.sh
 
       - name: Keep the server log on failure

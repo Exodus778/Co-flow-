@@ -1,14 +1,11 @@
-"""auth.py, optional accounts, without creating users in your Supabase project.
+"""Optional accounts, tested without creating a user in your Supabase project.
 
-Two kinds of check here:
+Failure paths (wrong password, bad email) run against the live project, because
+they write nothing. The states that would need an account, signup success and
+magic-link, are produced by intercepting requests and answering Supabase's
+endpoints ourselves, so no test user is ever created.
 
-  • real ones, against the live project: the failure paths (wrong password, bad
-    email) are exercised for real, because they write nothing.
-  • simulated ones, via request interception: signup-success and magic-link
-    states are produced by answering Supabase's endpoints ourselves, so no test
-    account is ever created.
-
-The product rule under test throughout: **nothing about guests changes**.
+The product rule under test throughout: nothing about guests changes.
 """
 
 import asyncio

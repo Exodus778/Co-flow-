@@ -31,19 +31,28 @@ Limits. Effort: an hour, mostly DNS.
 *Where:* Supabase dashboard. No app change; `mailer_autoconfirm` can stay off if
 you want the inbox screen back.
 
-**2. Add the security headers the favicon deserves.**
-The suites assert that there is no CSP because none is documented; a real deploy
-should have `Content-Security-Policy`, `Strict-Transport-Security`,
-`Permissions-Policy` and `Cross-Origin-Opener-Policy`, with the Supabase origin
-allowed for `connect-src` and `wss:`. Effort: an afternoon of getting the policy
-right, which is why it has not been rushed. *Where:* `serve.py`, plus the host's
-own config in production.
+**2. Wire the same headers into whatever serves production.**
+Done in `scripts/serve.py`: a CSP with hashed inline guards and no `unsafe-inline`
+in `script-src`, `connect-src` limited to Supabase over `https` and `wss:`,
+`frame-ancestors` naming only this origin and the preview host, HSTS,
+`Permissions-Policy` and COOP. The production suite asserts all of it. What is left
+is copying that block into the real host's config, because a static host will not
+run this Python: the hashes have to be recomputed per build, which is the one part
+worth automating. Effort: an hour. *Where:* your host's config, using
+`content_security_policy()` as the source of truth.
+
+**3. Raise the password floor and turn on the breach check.**
+The project still accepts six-character passwords and has HIBP checking off, with
+no captcha in front of an open, unverified signup. Lowercase six characters is the
+single easiest thing to embarrass a launch with. Set a minimum of ten, enable
+leaked-password protection, and add a captcha once there is a key for one. Effort:
+five minutes. *Where:* Supabase, Authentication, Providers and Attack Protection.
 
 ---
 
 ## P1, quality you will feel
 
-**3. One real phone run.**
+**4. One real phone run.**
 The 320 px sweep is green, safe-area insets are in place, and a focused field now
 carries `scroll-margin` so the iOS keyboard does not hide it. What has never
 happened is a thumb on glass: reach to the mixer, the bottom bar against a home
@@ -87,9 +96,11 @@ real for people who never open that section. Effort: half a day.
 
 ## P2, worth considering later
 
-**13. Quiet mode.** The simulated cast is charming and occasionally distracting.
-One switch that empties the room of strangers, keeping your own presence, would
-suit deep work days. The "demo peers" badge already tells the truth.
+**13. Empty rooms, honestly.** Done: the invented cast is gone from the codebase,
+and an empty room says it is waiting for company rather than filling itself with
+strangers. What is left is a product call, not code: whether a first run should
+show a preview of a busy room, clearly labelled, for people who have never seen
+body doubling work.
 
 **14. A sprint recap.** When a block ends: the focus you held, the minutes, the
 streak, in the same paper type as the door, with a save-as-image. Shareable

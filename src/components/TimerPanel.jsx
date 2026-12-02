@@ -1,8 +1,8 @@
 /**
- * TimerPanel, hero sprint card: mode switch, ring, digits and transport.
+ * Hero sprint card: mode switch, ring, digits and transport.
  *
- * Purely presentational: all timing logic lives in `usePomodoro`, so this
- * component re-renders cheaply and can never desynchronise the clock.
+ * Presentational only. All timing lives in usePomodoro, so this cannot drift from
+ * the clock no matter how often it renders.
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -38,7 +38,7 @@ export default function TimerPanel({ timer }) {
   const elapsedMinutes = Math.floor((durationMs - remainingMs) / 60000);
 
   /**
-   * Screen-reader announcements, deliberately quiet: only the final five minutes
+   * Screen-reader announcements, deliberately quiet: only the last five minutes
    * and the finish line are spoken, so the countdown never becomes a metronome.
    */
   const [announcement, setAnnouncement] = useState('');

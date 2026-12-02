@@ -1,9 +1,7 @@
 /**
- * storage.js, safe persistence.
- *
- * Everything written to localStorage is namespaced, JSON-encoded and read back
- * through an explicit validator. A malformed payload can therefore never crash
- * hydration, and unknown shapes (or prototype-polluting keys) are dropped.
+ * Safe persistence. Everything goes to localStorage namespaced, JSON-encoded and
+ * read back through an explicit validator, so a malformed payload cannot crash
+ * hydration and unknown shapes or prototype-polluting keys are dropped.
  */
 
 const NAMESPACE = 'coflow.v1';
@@ -33,7 +31,7 @@ export function isPlainObject(value) {
 }
 
 /**
- * Read + validate a stored value.
+ * Read and validate one stored value.
  * @param {string} key
  * @param {(value: unknown) => any} validate returns the sanitized value or `undefined`
  * @param {any} fallback

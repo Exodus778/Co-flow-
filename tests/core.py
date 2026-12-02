@@ -1,4 +1,6 @@
-import asyncio, re, re, sys
+"""The room itself: door, onboarding, host and guest, synced sprints, the clock."""
+
+import asyncio, re, sys
 from playwright.async_api import async_playwright
 
 from _harness import BASE, CHROME as CH, LAUNCH_ARGS, check, summarise

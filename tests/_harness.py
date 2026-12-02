@@ -1,8 +1,8 @@
-"""Shared bootstrap for the CoFlow browser suites.
+"""Shared bootstrap for the browser suites.
 
-Chromium comes from CHROME (or a known sandbox path); the app comes from
-COFLOW_URL (default: the local preview server). Nothing here reaches the network
-except the app under test.
+Chromium comes from CHROME or a known sandbox path, and the app comes from
+COFLOW_URL, defaulting to the local preview server. Nothing here touches the
+network except the app under test.
 """
 
 import os

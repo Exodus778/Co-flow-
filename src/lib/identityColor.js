@@ -1,10 +1,10 @@
 /**
- * identityColor, deterministic colours for identity pucks.
+ * Deterministic colours for identity pucks.
  *
  * A peer's hue comes from a hash of their id, so the same person keeps the same
- * colour across sessions, rooms and devices without a profile, a photo or a
- * backend. Ink is chosen from the gradient's real relative luminance so initials
- * always clear WCAG AA instead of hoping white looks fine.
+ * colour across sessions, rooms and devices without a profile or a backend. The
+ * ink is picked from the gradient's real relative luminance, so initials clear
+ * WCAG AA instead of hoping white looks fine.
  */
 
 const FNV_OFFSET = 2166136261;

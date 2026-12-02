@@ -1,9 +1,7 @@
 /**
- * useSupabaseClient, one lazy client for the whole app.
- *
- * The client is loaded once, off the critical path, and shared by the room
- * channel and the door channels. If realtime isn't configured (or the dynamic
- * import fails) every consumer degrades to its local fallback on its own.
+ * One lazy client for the whole app, loaded off the critical path and shared by
+ * the room channel and the door channels. Without realtime configured (or if the
+ * dynamic import fails) each consumer falls back on its own.
  */
 
 import { useEffect, useState } from 'react';

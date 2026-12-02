@@ -1,9 +1,9 @@
 /**
- * illustrations, the empty-state drawings.
+ * Empty-state drawings.
  *
- * Same vocabulary as the icon layer: one stroke weight, dashed means "waiting
- * for you", solid means "done". They read as diagrams, not pictures, so they
- * can't fight the rest of the interface.
+ * Same vocabulary as the icons: one stroke weight, dashed means waiting for you,
+ * solid means done. They read as diagrams rather than pictures, so they never
+ * fight the interface around them.
  */
 
 const Frame = ({ children, width = 92, height = 68 }) => (

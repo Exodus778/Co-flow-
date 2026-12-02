@@ -1,9 +1,7 @@
 /**
- * RoomPresence, the "someone else is working too" bar.
- *
- * Renders real Supabase presence peers when the room is live, or the local
- * simulated cast as a fallback. Remote data has already been sanitised and
- * normalised by `useRealtimeRoom`, so this component only has to be pretty.
+ * The row of people in the room. Everything here comes from the live channel and
+ * has already been sanitised by useRealtimeRoom, so this only has to look right.
+ * Empty means empty: no filler cast.
  */
 
 import { useRef } from 'react';
@@ -16,37 +14,20 @@ import { PEER_STATE_META } from '../data/rooms.js';
 
 gsap.registerPlugin(useGSAP);
 
-export default function RoomPresence({ peers, pulse, onInvite }) {
+export default function RoomPresence({ peers, onInvite }) {
   const scopeRef = useRef(null);
 
-  /* Animate whichever simulated peer just changed status. */
   useGSAP(
     () => {
-      if (!pulse?.id) return;
-      const node = scopeRef.current?.querySelector(`[data-peer="${pulse.id}"]`);
-      if (!node) return;
-
+      if (!scopeRef.current) return;
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       gsap.fromTo(
-        node,
-        { borderColor: 'rgb(var(--c-accent) / 0.75)', y: -2 },
-        {
-          borderColor: 'rgb(var(--c-line) / 0.7)',
-          y: 0,
-          duration: 1.6,
-          ease: 'power2.out',
-          clearProps: 'borderColor,transform',
-        },
+        scopeRef.current.querySelectorAll('[data-peer]'),
+        { opacity: 0, y: 4 },
+        { opacity: 1, y: 0, duration: 0.5, ease: 'power2.out', stagger: 0.04, clearProps: 'opacity,transform' },
       );
-      const text = node.querySelector('[data-peer-task]');
-      if (text) {
-        gsap.fromTo(
-          text,
-          { opacity: 0.15, y: 4 },
-          { opacity: 1, y: 0, duration: 0.7, ease: 'power3.out' },
-        );
-      }
     },
-    { dependencies: [pulse?.at, pulse?.id], scope: scopeRef },
+    { dependencies: [peers.length], scope: scopeRef },
   );
 
   if (!peers || peers.length === 0) {

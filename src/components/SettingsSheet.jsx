@@ -1,16 +1,16 @@
 /**
- * SettingsSheet, the one place that decides how CoFlow *starts*.
+ * The one place that decides how CoFlow starts.
  *
- * Deliberately not a second home for everything: the theme switcher stays in the
+ * Deliberately not a second home for everything. The theme switcher stays in the
  * header and the volume sliders stay in the room mixer, because a control you
- * reach for mid-sprint shouldn't cost two clicks. Settings owns preferences , 
- * your name, your theme default, how long a block is and what a break does,
- * which cues make a sound, and less motion.
+ * reach for mid-sprint should not cost two clicks. Settings owns preferences: your
+ * name, the default theme, block length and what a break does, which cues sound,
+ * background ambience, and less motion.
  *
- * Every change writes immediately; there is no Save button to forget. Each
- * section carries its own Reset. The Data section is the one place that can
- * destroy anything, so it also offers the way out first: export what this
- * browser holds as a file, and only then a delete that asks twice.
+ * Every change writes immediately, so there is no Save button to forget, and each
+ * section carries its own reset. Data is the one section that can destroy
+ * something, so it offers the way out first: export this browser's state as a
+ * file, then a delete that asks twice.
  */
 
 import { useEffect, useId, useRef, useState } from 'react';
@@ -39,7 +39,7 @@ import {
   parseImport,
 } from '../lib/dataTransfer.js';
 
-/* ------------------------------- primitives ------------------------------- */
+/* Primitives */
 
 function Section({ icon: Icon, title, description, onReset, resetLabel, children }) {
   return (
@@ -151,7 +151,7 @@ function Segmented({ value, options, onChange, label }) {
   );
 }
 
-/* --------------------------------- the sheet ------------------------------- */
+/* The sheet */
 
 export default function SettingsSheet({
   open,
@@ -233,7 +233,7 @@ export default function SettingsSheet({
       panelClassName="sm:max-w-xl"
     >
       <div className="space-y-4">
-        {/* ------------------------------- You -------------------------------- */}
+        {/* You */}
         <Section icon={UserRound} title="You">
           <div className="flex items-center gap-3">
             <Avatar id={avatarId} name={draftName || name} size="xl" isSelf />
@@ -313,7 +313,7 @@ export default function SettingsSheet({
           </div>
         </Section>
 
-        {/* ---------------------------- Appearance ---------------------------- */}
+        {/* Appearance */}
         <Section
           icon={Palette}
           title="Appearance"
@@ -346,7 +346,8 @@ export default function SettingsSheet({
           </Row>
         </Section>
 
-        {/* ------------------------------ Sprint ------------------------------ */}
+        {/* Re-sync the drafts whenever the sheet opens, so a change made elsewhere is
+     never shown stale here. */}
         <Section
           icon={AlarmClock}
           title="Sprint"
@@ -460,7 +461,7 @@ export default function SettingsSheet({
           </Row>
         </Section>
 
-        {/* ------------------------------- Sound ------------------------------ */}
+        {/* Sound */}
         <Section
           icon={Volume2}
           title="Sound"
@@ -534,7 +535,7 @@ export default function SettingsSheet({
           </Row>
         </Section>
 
-        {/* -------------------------------- Data ------------------------------- */}
+        {/* Data */}
         <Section
           icon={Database}
           title="Your data"
@@ -638,7 +639,7 @@ export default function SettingsSheet({
           </div>
         </Section>
 
-        {/* ------------------------------- About ------------------------------ */}
+        {/* About */}
         <Section icon={Info} title="About">
           <dl className="space-y-1.5 text-[0.72rem] leading-relaxed text-muted">
             <div className="flex items-baseline justify-between gap-3">
