@@ -411,6 +411,91 @@ async def main():
         check("no page errors on the recovery pass", pkce_errors == [], str(pkce_errors[:2]))
         await ctx.close()
 
+        # ------------------------ 9. the door, once you are already through it
+        # Sign in for real through the form, with Supabase's token endpoint
+        # answering from a fixture, then look at what the door becomes.
+        session = {
+            "access_token": "test-access-token",
+            "token_type": "bearer",
+            "expires_in": 3600,
+            "refresh_token": "test-refresh-token",
+            "user": {
+                "id": "11111111-1111-4111-8111-111111111111",
+                "aud": "authenticated",
+                "role": "authenticated",
+                "email": "ada@example.com",
+                "email_confirmed_at": "2026-11-01T09:00:00Z",
+                "created_at": "2026-11-01T09:00:00Z",
+                "user_metadata": {"display_name": "Ada"},
+            },
+        }
+
+        ctx, page, profile_errors = await new_page(browser, vp=(430, 900))
+        await ctx.route(
+            "**/auth/v1/token*",
+            lambda route: route.fulfill(
+                status=200, content_type="application/json", body=json.dumps(session)
+            ),
+        )
+        await ctx.route(
+            "**/auth/v1/user*",
+            lambda route: route.fulfill(
+                status=200, content_type="application/json", body=json.dumps(session["user"])
+            ),
+        )
+        await page.goto(BASE, wait_until="load")
+        await page.wait_for_timeout(1600)
+        surface = await open_auth(page)
+        await surface.get_by_role("button", name="Sign in", exact=True).click()
+        await page.wait_for_timeout(300)
+        await surface.locator("input[type=email]").fill("ada@example.com")
+        await surface.locator("input[type=password]").fill("correct-horse-battery")
+        await surface.locator('form button[type="submit"]').first.click()
+        await page.wait_for_timeout(2600)
+        if await page.locator("[data-auth-surface]").count():
+            await page.keyboard.press("Escape")
+            await page.wait_for_timeout(600)
+
+        header = page.get_by_role("button", name=re.compile("^Account:"))
+        check("the header turns into the account once signed in", await header.count() == 1, "")
+        await header.first.click()
+        await page.wait_for_timeout(900)
+        surface = page.locator("[data-auth-surface]")
+        check(
+            "it opens the profile, not a sign-in form",
+            await surface.get_by_text("Signed in", exact=True).count() == 1
+            and await surface.locator("input[type=password]").count() == 0,
+            "",
+        )
+        check(
+            "the profile names the account and its address",
+            await surface.get_by_text("ada@example.com").count() >= 1
+            and await surface.get_by_role("heading", name="Ada").count() == 1,
+            "",
+        )
+        check(
+            "it says what is stored where",
+            await surface.get_by_text("this browser only", exact=True).count() == 1,
+            "",
+        )
+        check(
+            "the profile offers sign out",
+            await surface.get_by_role("button", name="Sign out").count() == 1,
+            "",
+        )
+        await page.screenshot(path="/home/user/shots/profile-panel.png")
+
+        await surface.get_by_role("button", name="Sign out").click()
+        await page.wait_for_timeout(2000)
+        check(
+            "signing out closes the page and leaves you in the room",
+            await page.locator("[data-auth-surface]").count() == 0
+            and await page.get_by_role("button", name="Sign in or create an account").count() == 1,
+            "",
+        )
+        check("no page errors on the profile pass", profile_errors == [], str(profile_errors[:2]))
+        await ctx.close()
+
         # the same ?code= without a reset behind it is a magic link, not a reset
         ctx, page, magic_errors = await seeded_page("")
         await page.goto(BASE + "?code=test-magic-link", wait_until="load")

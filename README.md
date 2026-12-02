@@ -247,6 +247,11 @@ profiles, no sessions, no rows anyone could query later.
   that asked for them. Opening a reset link on a phone from a desktop request
   fails by design, and the app says so instead of showing a form that cannot
   save; ask for a new link there instead.
+* **The profile behind the account button.** Signed in, that button opens your
+  page rather than a sign-in form: the name you are known by, the address and
+  whether it is confirmed, when the account started, an editable display name,
+  sign out, and a password link with the honest result when the project's mailer
+  refuses. Signed out it is still the door.
 * **Password reset, end to end.** Sign in, `Forgot password?`, an address, and
   the link comes back to the page that asked. There are two shapes a reset link
   can arrive in and only one of them names itself: implicit links carry
@@ -473,10 +478,10 @@ performance edges, and the handful of product decisions still open.
 ## Verification
 
 `npm run verify` runs seven browser suites against the built app (`tests/`, ~3
-minutes): core flows (22), settings (22), accounts (44), security/adversarial (15),
+minutes): core flows (22), settings (22), accounts (51), security/adversarial (15),
 production/serving (25), accessibility via axe-core (10) and the returning-user
-pass (31). The last full pass was **169/169, 0/7 suites failing** on build
-20261202094604; the detailed report with findings and residual risks is
+pass (31). The last full pass was **176/176, 0/7 suites failing** on build
+20261202122856; the detailed report with findings and residual risks is
 [`docs/QA-REPORT.md`](./docs/QA-REPORT.md). `.github/workflows/verify.yml` runs the same
 seven suites on every push, with Chromium only.
 
